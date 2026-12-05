@@ -14,8 +14,8 @@ Os marcadores ficam em `<git-common-dir>/be-my-ears/reviews/<sha>/`, fora da ár
 versionada. Um commit novo muda o HEAD e invalida as revisões anteriores.
 
 O /security-review é dispensado quando o diff contra a base só tem arquivos `*.md` de
-documentação. Arquivos `.md` que configuram agentes (qualquer coisa dentro de um diretório
-`.claude/`, `CLAUDE.md`, `AGENTS.md`) não contam como documentação.
+documentação. Arquivos `.md` que configuram agentes (qualquer coisa dentro de `.claude/` ou
+`.claude-plugin/`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `SKILL.md`) não contam.
 
 Limites conhecidos (é uma salvaguarda de processo, não uma barreira de segurança):
 - quem tem acesso ao disco consegue criar marcadores à mão;
@@ -73,12 +73,15 @@ _CMD_START = (
     r"(?:^|[;&|({]|\$\(|\b(?:if|elif|while|until|then|do|else|eval)\s"
     r"|\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+[\"']|\beval\s+[\"'])"
 )
+# Valor de flag de um prefixo: não pode ser o nome de outro prefixo, senão `sudo -u sudo -u ...`
+# teria duas leituras por par e o regex levaria tempo exponencial (roda em todo comando Bash).
+_WRAPPERS = r"(?:sudo|xargs|watch|env|command|exec|time|nohup|timeout|nice)"
+_FLAG_VALUE = r"(?:\s+(?!" + _WRAPPERS + r"\b|!)[^-\s]\S*)?"
 _PREFIXES = (
     r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|\S*)"
     r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
-    r"|sudo(?:\s+-\S+(?:\s+[^-\s]\S*)?)*"
-    r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*"
-    r"|xargs(?:\s+-\S+(?:\s+[^-\s]\S*)?)*)\s+)*"
+    r"|(?:sudo|xargs|watch)(?:\s+-\S+" + _FLAG_VALUE + r")*"
+    r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*)\s+)*"
 )
 GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?([\"']?)gh\1\s+", re.MULTILINE)
 # Qualquer cd/pushd (ou env -C) antes do gh no mesmo comando. Conservador de propósito: pega
@@ -406,9 +409,11 @@ def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
     endpoint = endpoint.split("?", 1)[0].rstrip("/")
     if endpoint.endswith("/pulls"):
         parsed.create = method == "POST" or (not method and writes)
-    elif endpoint == "graphql":
-        texts = [invocation] + [read_body_file(f, cwd) or "" for f in parsed.body_files]
-        unreadable = any(read_body_file(f, cwd) is None for f in parsed.body_files)
+    elif re.sub(r"^(?:https?://[^/]+)?/*", "", endpoint) == "graphql":
+        files = list(parsed.body_files)
+        files += [c.group(2) for b in parsed.bodies if (c := CAT_RE.fullmatch(b.strip()))]
+        texts = [invocation] + [read_body_file(f, cwd) or "" for f in files]
+        unreadable = any(read_body_file(f, cwd) is None for f in files)
         parsed.create = unreadable or any("createPullRequest" in t for t in texts)
     return parsed
 
@@ -481,6 +486,10 @@ def segment_end(invocation: str) -> int:
             i = quote[1] + 1
         elif invocation[i] == "\\":
             i += 2
+        elif invocation[i] == "&" and (
+            invocation[i - 1 : i] == ">" or invocation[i + 1 : i + 2] == ">"
+        ):  # 2>&1, >&2, &> são redirecionamentos, não fim de comando
+            i += 1
         elif invocation[i] in ";&|\n":
             return i
         else:
@@ -605,7 +614,9 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
     if args is None or not args.head:  # branch remoto configurado, mesmo com outro nome
         for ref in ("@{push}", "@{upstream}"):
             # Branch criada a partir de origin/main herda esse upstream; isso não é o push.
-            if upstream_name(cwd, ref) not in BASE_CANDIDATES:
+            if upstream_name(cwd, ref) not in BASE_CANDIDATES and (
+                resolve(cwd, ref) not in base_shas(cwd)
+            ):
                 pushed[ref] = resolve(cwd, ref)
     for name, remote_sha in pushed.items():
         if remote_sha is not None and remote_sha != sha:

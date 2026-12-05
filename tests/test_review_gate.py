@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -452,9 +453,10 @@ def test_pr_number_target_is_never_recorded(code_repo: Path) -> None:
 
 
 def test_upstream_with_other_name_must_match_head(code_repo: Path) -> None:
+    commit(code_repo, "src/more.py")
     reviewed(code_repo)
     run_git(code_repo, "remote", "add", "origin", str(code_repo))
-    run_git(code_repo, "update-ref", "refs/remotes/origin/bme", "main")
+    run_git(code_repo, "update-ref", "refs/remotes/origin/bme", "HEAD~1")  # commit não revisado
     run_git(code_repo, "config", "branch.feature.remote", "origin")
     run_git(code_repo, "config", "branch.feature.merge", "refs/heads/bme")
     result = gate(code_repo, pr_create())
@@ -621,6 +623,42 @@ def test_redirect_char_inside_quotes_is_text(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "b.md").write_text(GOOD_BODY)
     assert gate(code_repo, 'gh pr create --title "a<b" --body-file - < b.md').returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api /graphql -f query='mutation { createPullRequest(input: {}) { x } }'",
+        "gh api https://api.github.com/graphql -f query='mutation { createPullRequest { x } }'",
+        'gh api graphql -f query="$(cat m.graphql)"',
+        "watch -n 5 gh pr create -t x",
+    ],
+)
+def test_detects_eighth_round_forms(code_repo: Path, command: str) -> None:
+    (code_repo / "m.graphql").write_text("mutation { createPullRequest(input: {}) { x } }")
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize("wrapper", ["sudo -u ", "xargs -a ", "watch -n "])
+def test_long_wrapper_chains_do_not_hang(code_repo: Path, wrapper: str) -> None:
+    started = time.monotonic()
+    assert gate(code_repo, wrapper * 40 + "echo").returncode == 0
+    assert time.monotonic() - started < 5
+
+
+def test_stderr_redirect_keeps_stdin_body(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    assert gate(code_repo, "gh pr create -t x -F - 2>&1 < body.md").returncode == 0
+
+
+def test_upstream_on_other_remote_base_does_not_block(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "remote", "add", "upstream", str(code_repo))
+    run_git(code_repo, "update-ref", "refs/remotes/upstream/main", "main")
+    run_git(code_repo, "config", "branch.feature.remote", "upstream")
+    run_git(code_repo, "config", "branch.feature.merge", "refs/heads/main")
+    assert gate(code_repo, pr_create()).returncode == 0
 
 
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
