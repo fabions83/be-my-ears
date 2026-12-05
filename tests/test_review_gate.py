@@ -243,7 +243,7 @@ def test_head_must_be_the_reviewed_commit(code_repo: Path) -> None:
     record_skill(code_repo, "security-review")
     result = gate(code_repo, f"gh pr create --head other --body {json.dumps(GOOD_BODY)}")
     assert result.returncode == 2
-    assert "--head other" in result.stderr
+    assert "head other" in result.stderr
     assert gate(code_repo, f"gh pr create -H feature -b {json.dumps(GOOD_BODY)}").returncode == 0
 
 
@@ -284,6 +284,83 @@ def test_slash_command_with_other_target_is_not_recorded(code_repo: Path) -> Non
     assert hook("record", payload, code_repo).returncode == 0
     record_skill(code_repo, "security-review")
     assert gate(code_repo, pr_create()).returncode == 2
+
+
+def reviewed(repo: Path) -> Path:
+    record_skill(repo, "code-review")
+    record_skill(repo, "security-review")
+    return repo
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr -R o/r create --title t",
+        "gh pr --repo=o/r create --title t",
+        "timeout 60 gh pr create --title t",
+        "nice -n 5 gh pr create --title t",
+        "printf 'x' | xargs -n1 gh pr create --title",
+        "gh api graphql -f query='mutation { createPullRequest(input: {}) { clientMutationId } }'",
+        "gh pr create --title -h",
+    ],
+)
+def test_detects_second_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_head_flag_also_checks_pushed_branch(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "main")
+    result = gate(code_repo, f"gh pr create --head feature --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "Faça push" in result.stderr
+
+
+@pytest.mark.parametrize("path", [".claude/agents/x.md", "CLAUDE.md", "sub/AGENTS.md"])
+def test_agent_config_markdown_needs_security_review(repo: Path, path: str) -> None:
+    commit(repo, path)
+    record_skill(repo, "code-review")
+    result = gate(repo, pr_create())
+    assert result.returncode == 2
+    assert "falta rodar /security-review" in result.stderr
+
+
+def test_lookalike_slash_command_is_not_recorded(code_repo: Path) -> None:
+    payload: dict[str, object] = {"hook_event_name": "UserPromptSubmit", "prompt": "/code-review-x"}
+    assert hook("record", payload, code_repo).returncode == 0
+    record_skill(code_repo, "security-review")
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_review_of_range_ending_at_head_is_recorded(code_repo: Path) -> None:
+    payload: dict[str, object] = {
+        "hook_event_name": "UserPromptSubmit",
+        "prompt": "/code-review main...HEAD",
+    }
+    assert hook("record", payload, code_repo).returncode == 0
+    record_skill(code_repo, "security-review")
+    assert gate(code_repo, pr_create()).returncode == 0
+
+
+def test_body_from_cat_substitution(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    assert gate(code_repo, 'gh pr create --title t --body "$(cat body.md)"').returncode == 0
+
+
+def test_api_get_with_fields_is_not_a_create(code_repo: Path) -> None:
+    assert gate(code_repo, "gh api repos/o/r/pulls -X GET -f state=open").returncode == 0
+
+
+def test_api_create_reads_body_and_head_fields(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "branch", "other", "main")
+    base = "gh api -X POST repos/o/r/pulls -f head=feature -f base=main"
+    title_only = f"{base} -f title='code-review security-review' -f body=x"
+    assert gate(code_repo, title_only).returncode == 2
+    other_head = f"gh api repos/o/r/pulls -f head=other -f body={json.dumps(GOOD_BODY)}"
+    assert gate(code_repo, other_head).returncode == 2
+    assert gate(code_repo, f"{base} -f body={json.dumps(GOOD_BODY)}").returncode == 0
 
 
 def test_unexpected_error_fails_closed(tmp_path: Path) -> None:
