@@ -107,11 +107,12 @@ SHELL_STRING_RE = re.compile(r"(?:\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c|\beval)\s
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 CAT_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([\"']?)([^\"'\s)]+)\1\s*\)")
 HEREDOC_RE = re.compile(
-    r"<<-?\s*([\"']?)([^\s\"'<>;&|]+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
+    r"<<-?\s*\\?([\"']?)([^\s\"'<>;&|\\]+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
 )
 HEREDOC_SUBST_RE = re.compile(r"\s*\$\(\s*cat\s*<<")
 REDIRECT_IN_RE = re.compile(r"(?<![<>])<\s*([^\s<>;&|]+)")
 SHELL_PUNCTUATION = frozenset("();<>|&")
+STOP_TOKENS = frozenset({";", "&&", "||", "|", "&", ";;", "(", ")", "|&"})
 
 # Flags de `gh pr create` que recebem valor (o valor não é lido como flag).
 PR_VALUE_FLAGS = frozenset(
@@ -323,19 +324,29 @@ class PrArgs:
 
 
 def tokenize(invocation: str) -> list[str] | None:
-    """Tokens até o primeiro operador de shell (; && | < << > etc.); None se não der para ler.
+    """Tokens até o fim do comando (; && || | & ( )); None se não der para ler.
 
-    Parar nos redirecionamentos impede que o texto de um heredoc vire argumento.
+    Redirecionamentos (< > << 2>&1 ...) e o alvo deles são pulados, então flags depois deles
+    continuam valendo. Quem chama já corta o texto no fim da linha (segment_end).
     """
     # Comentários só começam no início de uma palavra: `Fix#1` é texto, `# it's ok` não.
     lexer = shlex.shlex(blank_comments(invocation, []), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = ""
     tokens: list[str] = []
+    skip_target = False
     try:
         for token in lexer:
+            if token == "\n":  # continuação de linha (barra invertida + quebra de linha)
+                continue
+            if skip_target:
+                skip_target = False
+                continue
             if token and set(token) <= SHELL_PUNCTUATION:
-                break
+                if token in STOP_TOKENS:
+                    break
+                skip_target = True  # redirecionamento: o próximo token é o alvo
+                continue
             tokens.append(token)
     except ValueError:
         return None
@@ -428,7 +439,7 @@ def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
     endpoint = endpoint.split("?", 1)[0].rstrip("/")
     if endpoint.endswith("/pulls"):
         parsed.create = method == "POST" or (not method and writes)
-    elif re.sub(r"^(?:https?://[^/]+)?/*", "", endpoint) == "graphql":
+    elif re.sub(r"^(?:https?://[^/]+)?/*", "", endpoint).split("/")[-1] == "graphql":
         files = list(parsed.body_files)
         files += [c.group(2) for b in parsed.bodies if (c := CAT_RE.fullmatch(b.strip()))]
         own_call = invocation[: segment_end(invocation)]
@@ -462,11 +473,13 @@ def scan(text: str, skip: list[Span]) -> tuple[list[Span], list[Span]]:
         ch = text[i]
         if ch == "\\":
             i += 2
-        elif ch in "'\"":
-            j = i + 1
-            while j < n and text[j] != ch:
-                j += 2 if ch == '"' and text[j] == "\\" else 1
-            quotes.append((i, j))
+        elif ch in "'\"" or text.startswith("$'", i):
+            ansi_c = ch == "$"  # $'...' aceita escapes como \'
+            quote = "'" if ansi_c else ch
+            j = i + (2 if ansi_c else 1)
+            while j < n and text[j] != quote:
+                j += 2 if (quote == '"' or ansi_c) and text[j] == "\\" else 1
+            quotes.append((i, j))  # j == n: aspa sem fechamento
             i = j + 1
         elif ch == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
             j = text.find("\n", i)
@@ -547,7 +560,11 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
         rest = command[match.end() :]
         enclosing = inside(match.end(), quotes)  # chamada dentro de sh -c '...' ou "$(...)"
         token_end = enclosing[1] if enclosing else len(command)
-        tokens = tokenize(command_for_tokens[match.end() : token_end])
+        source = command_for_tokens[match.end() : token_end]
+        source = source[: segment_end(source)]  # nada da linha seguinte entra nos argumentos
+        # "$(gh ...)": aspas internas confundem a leitura; falha fechada.
+        in_substitution = enclosing is not None and command.startswith("$(", match.start())
+        tokens = None if in_substitution else tokenize(source)
         while tokens and tokens[0] in ("-R", "--repo"):  # flag global antes do subcomando
             tokens = tokens[2:]
         if tokens and tokens[0].startswith("--repo="):
@@ -566,6 +583,12 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
             api = parse_api_args(tokens, rest, cwd)
             if api.create:
                 found.append(Creation(command[: match.end()], rest, api))
+    # Aspa sem fechamento (ex.: $'...' mal lido) esconderia o resto do comando: falha fechada.
+    open_quote = next((s for s, e in quotes if e >= len(command)), None)
+    if not found and open_quote is not None:
+        tail = command[open_quote:]
+        if re.search(r"\bgh\b[\s\S]*?\b(?:pr\b[\s\S]*?\b(?:create|new)\b|api\b)", tail):
+            found.append(Creation(command[:open_quote], tail, None))
     return found
 
 
@@ -609,7 +632,10 @@ def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
     """Texto do corpo do PR e problemas encontrados ao lê-lo."""
     args = creation.args
     if args is None:  # não deu para tokenizar: não adivinha, bloqueia
-        return "", ["não consegui ler os argumentos do comando (aspas sem par?)."]
+        return "", [
+            "não consegui ler os argumentos do comando (aspas sem par, gh dentro de "
+            '"$(...)"...). Rode o gh pr create direto, com --body-file <arquivo>.'
+        ]
     texts: list[str] = []
     problems: list[str] = []
     files = list(args.body_files)
@@ -643,6 +669,11 @@ def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
 def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
     """O PR precisa sair do commit revisado: o HEAD local e o branch no remoto."""
     problems: list[str] = []
+    if args is not None and args.head and "$" in args.head:
+        return [
+            f"--head {args.head}: substituição de shell no --head não é suportada. Omita o "
+            "--head (o gh usa a branch atual) ou passe o nome da branch."
+        ]
     if args is not None and args.head:
         branch = args.head.split(":", 1)[-1]
         local = resolve(cwd, branch)

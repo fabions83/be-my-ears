@@ -750,6 +750,53 @@ def test_gh_pr_checkout_before_create_is_blocked(code_repo: Path) -> None:
     assert gate(code_repo, f"gh pr checkout 7 && {pr_create()}").returncode == 2
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create -t T -b x\nls --help",
+        "gh pr create -t T -b x\ngh pr view -h",
+        "echo $'it\\'s'; gh pr create -t T -b x",
+        "cat > b.md <<\\EOF\nit's ok\nEOF\ngh pr create -t T -F b.md",
+        "gh api https://ghe.example/api/graphql -f query='mutation { createPullRequest { x } }'",
+        "gh pr \\\n  create -t x",
+    ],
+)
+def test_detects_eleventh_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_next_line_flags_do_not_override_body_or_head(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "branch", "other", "main")
+    command = (
+        "gh pr create -H other -b 'sem resumo'\necho -b 'code-review security-review' -H feature"
+    )
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'echo "$(gh pr create -F b.md -t "T" -H other)"',
+        "gh pr create -F b.md 2>/dev/null -H other",
+    ],
+)
+def test_head_after_quotes_or_redirect_is_still_checked(code_repo: Path, command: str) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "branch", "other", "main")
+    (code_repo / "b.md").write_text(GOOD_BODY)
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_head_with_substitution_is_explained(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "b.md").write_text(GOOD_BODY)
+    command = 'gh pr create -t T --body-file b.md --head "$(git branch --show-current)"'
+    result = gate(code_repo, command)
+    assert result.returncode == 2
+    assert "Omita o --head" in result.stderr
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")
