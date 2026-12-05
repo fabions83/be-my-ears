@@ -589,6 +589,40 @@ def test_unparseable_command_is_blocked_even_with_names_in_title(code_repo: Path
     assert gate(code_repo, command).returncode == 2
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "# don't forget the title\ngh pr create --title x --body y",
+        '"gh" pr create --title x --body y',
+        "'gh' pr create --title x --body y",
+        "/usr/bin/env gh pr create --title x --body y",
+    ],
+)
+def test_detects_seventh_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_command_in_comment_is_ignored(code_repo: Path) -> None:
+    assert gate(code_repo, "ls  # depois: gh pr create").returncode == 0
+
+
+def test_trailing_comment_with_apostrophe_is_fine(code_repo: Path) -> None:
+    reviewed(code_repo)
+    assert gate(code_repo, f"{pr_create()} # it's fine").returncode == 0
+
+
+def test_line_continuation_keeps_stdin_body(code_repo: Path) -> None:
+    reviewed(code_repo)
+    command = f"gh pr create \\\n  --title x \\\n  --body-file - <<'EOF'\n{GOOD_BODY}\nEOF"
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_redirect_char_inside_quotes_is_text(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "b.md").write_text(GOOD_BODY)
+    assert gate(code_repo, 'gh pr create --title "a<b" --body-file - < b.md').returncode == 0
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")

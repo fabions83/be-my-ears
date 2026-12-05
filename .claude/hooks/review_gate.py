@@ -75,12 +75,12 @@ _CMD_START = (
 )
 _PREFIXES = (
     r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|\S*)"
-    r"|!|env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
+    r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
     r"|sudo(?:\s+-\S+(?:\s+[^-\s]\S*)?)*"
     r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*"
     r"|xargs(?:\s+-\S+(?:\s+[^-\s]\S*)?)*)\s+)*"
 )
-GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?gh\s+", re.MULTILINE)
+GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?([\"']?)gh\1\s+", re.MULTILINE)
 # Qualquer cd/pushd (ou env -C) antes do gh no mesmo comando. Conservador de propósito: pega
 # também `bash -c 'cd x && ...'` e `if cd x; then ...`, ao custo de falsos positivos raros.
 CD_RE = re.compile(r"(?<![\w./-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
@@ -305,9 +305,10 @@ def tokenize(invocation: str) -> list[str] | None:
 
     Parar nos redirecionamentos impede que o texto de um heredoc vire argumento.
     """
-    lexer = shlex.shlex(invocation, posix=True, punctuation_chars=True)
+    # Comentários só começam no início de uma palavra: `Fix#1` é texto, `# it's ok` não.
+    lexer = shlex.shlex(blank_comments(invocation, []), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
-    lexer.commenters = ""  # `#` no meio de uma palavra (ex.: Fix#1) não é comentário
+    lexer.commenters = ""
     tokens: list[str] = []
     try:
         for token in lexer:
@@ -419,9 +420,14 @@ class Creation:
         self.args = args  # None quando não deu para ler os argumentos
 
 
-def quoted_spans(text: str, skip: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Trechos entre aspas simples ou duplas (início, fim), pulando os trechos em `skip`."""
-    spans: list[tuple[int, int]] = []
+Span = tuple[int, int]
+
+
+def scan(text: str, skip: list[Span]) -> tuple[list[Span], list[Span]]:
+    """Trechos entre aspas e comentários de shell (`#` no início de palavra até o fim da
+    linha), pulando os trechos em `skip` (corpos de heredoc)."""
+    quotes: list[Span] = []
+    comments: list[Span] = []
     i, n = 0, len(text)
     while i < n:
         jump = next((end for start, end in skip if start <= i < end), None)
@@ -435,40 +441,71 @@ def quoted_spans(text: str, skip: list[tuple[int, int]]) -> list[tuple[int, int]
             j = i + 1
             while j < n and text[j] != ch:
                 j += 2 if ch == '"' and text[j] == "\\" else 1
-            spans.append((i, j))
+            quotes.append((i, j))
             i = j + 1
+        elif ch == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            comments.append((i, j))
+            i = j
         else:
             i += 1
-    return spans
+    return quotes, comments
 
 
-def inside(pos: int, spans: list[tuple[int, int]]) -> tuple[int, int] | None:
+def quoted_spans(text: str, skip: list[Span]) -> list[Span]:
+    return scan(text, skip)[0]
+
+
+def blank_comments(text: str, skip: list[Span]) -> str:
+    """O texto com os comentários de shell trocados por espaços (mantém as posições)."""
+    for start, end in scan(text, skip)[1]:
+        text = text[:start] + " " * (end - start) + text[end:]
+    return text
+
+
+def inside(pos: int, spans: list[Span]) -> Span | None:
     return next(((s, e) for s, e in spans if s <= pos < e), None)
 
 
 def segment_end(invocation: str) -> int:
-    """Fim da chamada ao gh: primeiro ; & | ou quebra de linha fora de aspas."""
+    """Fim da chamada ao gh: primeiro ; & | ou quebra de linha fora de aspas.
+
+    Barra invertida antes da quebra de linha continua o comando na linha seguinte.
+    """
     quotes = quoted_spans(invocation, [])
-    for i, ch in enumerate(invocation):
-        if ch in ";&|\n" and inside(i, quotes) is None:
+    i = 0
+    while i < len(invocation):
+        quote = inside(i, quotes)
+        if quote:
+            i = quote[1] + 1
+        elif invocation[i] == "\\":
+            i += 2
+        elif invocation[i] in ";&|\n":
             return i
+        else:
+            i += 1
     return len(invocation)
 
 
 def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
     """Todas as chamadas ao gh no comando que criam um PR."""
     found: list[Creation] = []
-    # Linhas dentro do corpo de um heredoc são texto, não comandos.
+    # Linhas dentro do corpo de um heredoc são texto, não comandos; comentários também não.
     heredocs = [m.span(3) for m in HEREDOC_RE.finditer(command)]
+    command = blank_comments(command, heredocs)
     quotes = quoted_spans(command, heredocs)
     for match in GH_RE.finditer(command):
         if inside(match.start(), heredocs):
             continue
         quote = inside(match.start(), quotes)
-        # Entre aspas é texto (ex.: "ajusta texto do gh pr create"), salvo dentro de
-        # `sh -c '...'`/`eval '...'` ou de uma substituição "$(...)".
-        if quote and not (
-            command.startswith("$(", match.start()) or SHELL_STRING_RE.search(command[: quote[0]])
+        # Entre aspas é texto (ex.: "ajusta texto do gh pr create"), salvo quando a aspa é do
+        # próprio nome ("gh" pr create), dentro de `sh -c '...'`/`eval '...'` ou de "$(...)".
+        if (
+            quote
+            and quote[0] != match.start()
+            and not command.startswith("$(", match.start())
+            and not SHELL_STRING_RE.search(command[: quote[0]])
         ):
             continue
         rest = command[match.end() :]
@@ -512,9 +549,10 @@ def stdin_body(invocation: str, cwd: Path) -> str | None:
     heredoc = HEREDOC_RE.search(invocation)
     if heredoc and heredoc.start() < end:
         return heredoc.group(3)
-    redirect = REDIRECT_IN_RE.search(invocation[:end])
-    if redirect:
-        return read_body_file(redirect.group(1), cwd)
+    quotes = quoted_spans(invocation, [])
+    for redirect in REDIRECT_IN_RE.finditer(invocation[:end]):
+        if not inside(redirect.start(), quotes):  # `<` dentro de aspas é texto
+            return read_body_file(redirect.group(1), cwd)
     return None
 
 
