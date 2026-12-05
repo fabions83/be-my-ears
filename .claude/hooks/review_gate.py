@@ -78,19 +78,20 @@ _CMD_START = (
 _WRAPPERS = r"(?:sudo|xargs|watch|env|command|exec|time|nohup|timeout|nice)"
 _FLAG_VALUE = r"(?:\s+(?!" + _WRAPPERS + r"\b|!)[^-\s]\S*)?"
 _PREFIXES = (
-    r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|\S*)"
+    r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|(?![\"']|\$\()\S*)"
     r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
     r"|(?:sudo|xargs|watch)(?:\s+-\S+" + _FLAG_VALUE + r")*"
     r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*)\s+)*"
 )
-GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?([\"']?)gh\1\s+", re.MULTILINE)
+_GH_NAME = r"\\?([\"']?)(?:[^\s\"']*/)?gh\1\s+"  # gh, \gh, 'gh', "/caminho/gh"
+GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + _GH_NAME, re.MULTILINE)
 # Qualquer cd/pushd (ou env -C) antes do gh no mesmo comando. Conservador de propósito: pega
 # também `bash -c 'cd x && ...'` e `if cd x; then ...`, ao custo de falsos positivos raros.
-CD_RE = re.compile(r"(?<![\w./-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
+CD_RE = re.compile(r"(?<![\w./%-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
 # git que muda o HEAD ou o remoto antes do gh no mesmo comando: o hook veria o estado anterior.
 GIT_MUTATE_RE = re.compile(
     r"\bgit\b[^;&|\n]*?\s(?:commit|push|reset|checkout|switch|rebase|merge|pull|cherry-pick"
-    r"|revert|am|stash)\b"
+    r"|revert|am|stash|fetch|update-ref|branch)\b"
 )
 # Texto entre aspas que o shell executa: `sh -c '...'`, `bash -lc "..."`, `eval '...'`.
 SHELL_STRING_RE = re.compile(r"(?:\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c|\beval)\s+$")
@@ -99,6 +100,7 @@ CAT_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([\"']?)([^\"'\s)]+)\1\s*\)")
 HEREDOC_RE = re.compile(
     r"<<-?\s*([\"']?)([^\s\"'<>;&|]+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
 )
+HEREDOC_SUBST_RE = re.compile(r"\s*\$\(\s*cat\s*<<")
 REDIRECT_IN_RE = re.compile(r"(?<![<>])<\s*([^\s<>;&|]+)")
 SHELL_PUNCTUATION = frozenset("();<>|&")
 
@@ -174,7 +176,15 @@ def changed_files(cwd: Path) -> list[str] | None:
         if resolve(cwd, base) is None:
             continue
         try:
-            out = git(cwd, "diff", "--name-only", "--no-renames", f"{base}...HEAD")
+            out = git(
+                cwd,
+                "-c",
+                "core.quotePath=false",
+                "diff",
+                "--name-only",
+                "--no-renames",
+                f"{base}...HEAD",
+            )
         except GitError:
             return None
         return [line for line in out.splitlines() if line]
@@ -412,15 +422,16 @@ def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
     elif re.sub(r"^(?:https?://[^/]+)?/*", "", endpoint) == "graphql":
         files = list(parsed.body_files)
         files += [c.group(2) for b in parsed.bodies if (c := CAT_RE.fullmatch(b.strip()))]
-        texts = [invocation] + [read_body_file(f, cwd) or "" for f in files]
+        own_call = invocation[: segment_end(invocation)]
+        texts = [own_call] + [read_body_file(f, cwd) or "" for f in files]
         unreadable = any(read_body_file(f, cwd) is None for f in files)
         parsed.create = unreadable or any("createPullRequest" in t for t in texts)
     return parsed
 
 
 class Creation:
-    def __init__(self, start: int, invocation: str, args: PrArgs | None) -> None:
-        self.start = start  # posição no comando onde começa a chamada ao gh
+    def __init__(self, before: str, invocation: str, args: PrArgs | None) -> None:
+        self.before = before  # texto do comando até o gh, sem comentários
         self.invocation = invocation  # texto a partir de `pr`/`api`
         self.args = args  # None quando não deu para ler os argumentos
 
@@ -503,6 +514,13 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
     # Linhas dentro do corpo de um heredoc são texto, não comandos; comentários também não.
     heredocs = [m.span(3) for m in HEREDOC_RE.finditer(command)]
     command = blank_comments(command, heredocs)
+    # Para ler os argumentos, o corpo dos heredocs vira espaços: aspas e parênteses dentro dele
+    # são texto literal para o bash e confundiriam o shlex.
+    command_for_tokens = command
+    for start, end in heredocs:
+        command_for_tokens = (
+            command_for_tokens[:start] + " " * (end - start) + command_for_tokens[end:]
+        )
     quotes = quoted_spans(command, heredocs)
     for match in GH_RE.finditer(command):
         if inside(match.start(), heredocs):
@@ -518,20 +536,20 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
         ):
             continue
         rest = command[match.end() :]
-        tokens = tokenize(rest)
+        tokens = tokenize(command_for_tokens[match.end() :])
         while tokens and tokens[0] in ("-R", "--repo"):  # flag global antes do subcomando
             tokens = tokens[2:]
         if tokens and tokens[0].startswith("--repo="):
             tokens = tokens[1:]
         if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
             if re.match(r"[\"']?pr[\"']?\s.*\b(?:create|new)\b|api\s.*(?:/pulls|graphql)", rest):
-                found.append(Creation(match.start(), rest, None))
+                found.append(Creation(command[: match.end()], rest, None))
         elif tokens[:1] == ["pr"] and is_pr_create(tokens):
-            found.append(Creation(match.start(), rest, parse_pr_args(tokens)))
+            found.append(Creation(command[: match.end()], rest, parse_pr_args(tokens)))
         elif tokens[:1] == ["api"]:
             api = parse_api_args(tokens, rest, cwd)
             if api.create:
-                found.append(Creation(match.start(), rest, api))
+                found.append(Creation(command[: match.end()], rest, api))
     return found
 
 
@@ -573,6 +591,10 @@ def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
     texts: list[str] = []
     files = list(args.body_files)
     for body in args.bodies:
+        if HEREDOC_SUBST_RE.match(body):  # --body "$(cat <<'EOF' ... EOF)"
+            heredoc = HEREDOC_RE.search(creation.invocation)
+            texts.append(heredoc.group(3) if heredoc else "")
+            continue
         cat = CAT_RE.fullmatch(body.strip())
         # Entre aspas simples o shell não substitui: o corpo é o texto literal.
         if cat and f"'{body}'" not in creation.invocation:  # --body "$(cat arquivo)"
@@ -632,7 +654,7 @@ def problems_for(command: str, creation: Creation, cwd: Path) -> list[str] | Non
     args = creation.args
     if args is not None and args.help:
         return None
-    before = command[: len(command) - len(creation.invocation)]
+    before = creation.before
     if CD_RE.search(before):
         return [
             "o comando muda de diretório (cd/pushd) antes de criar o PR, e as revisões são "

@@ -661,6 +661,52 @@ def test_upstream_on_other_remote_base_does_not_block(code_repo: Path) -> None:
     assert gate(code_repo, pr_create()).returncode == 0
 
 
+@pytest.mark.parametrize("extra", ['Use `--body "$(cat x)"`.', 'Tela de 5" no exemplo.'])
+def test_heredoc_inside_body_substitution_is_read(code_repo: Path, extra: str) -> None:
+    reviewed(code_repo)
+    body = f"{extra}\n## Revisões\n- /code-review: ok\n- /security-review: ok"
+    command = f"GH_TOKEN=x gh pr create --title t --body \"$(cat <<'EOF'\n{body}\nEOF\n)\""
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_heredoc_body_substitution_without_summary_is_blocked(code_repo: Path) -> None:
+    reviewed(code_repo)
+    command = "gh pr create --title t --body \"$(cat <<'EOF'\nsem resumo\nEOF\n)\""
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_many_quoted_assignments_do_not_hang(code_repo: Path) -> None:
+    started = time.monotonic()
+    assert gate(code_repo, 'X="v" ' * 40 + "make").returncode == 0
+    assert time.monotonic() - started < 5
+
+
+def test_accented_doc_names_count_as_docs(repo: Path) -> None:
+    commit(repo, "docs/retros/sessão.md")
+    record_skill(repo, "code-review")
+    assert gate(repo, pr_create(body="Resumo /code-review: nada.")).returncode == 0
+
+
+def test_quoted_full_path_is_detected(code_repo: Path) -> None:
+    assert gate(code_repo, '"/usr/local/bin/gh" pr create -t t').returncode == 2
+
+
+@pytest.mark.parametrize("prefix", ['git log -1 --format="%cd %s"; ', "# rode cd depois\n"])
+def test_cd_in_format_or_comment_is_not_a_directory_change(code_repo: Path, prefix: str) -> None:
+    reviewed(code_repo)
+    assert gate(code_repo, prefix + pr_create()).returncode == 0
+
+
+def test_read_only_graphql_followed_by_other_command(code_repo: Path) -> None:
+    command = "gh api graphql -f query='{viewer{login}}' && echo createPullRequest"
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_git_fetch_before_create_is_blocked(code_repo: Path) -> None:
+    reviewed(code_repo)
+    assert gate(code_repo, f"git fetch origin && {pr_create()}").returncode == 2
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")
