@@ -181,3 +181,112 @@ def test_unrelated_skill_does_not_record(code_repo: Path) -> None:
 
 def test_help_is_not_blocked(code_repo: Path) -> None:
     assert gate(code_repo, "gh pr create --help").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "{ gh pr create --title t; }",
+        "if true; then gh pr create --title t; fi",
+        'bash -lc "gh pr create --title t"',
+        "gh api repos/o/r/pulls -f head=feature -f base=main",
+        "gh api --method POST repos/o/r/pulls --input pr.json",
+    ],
+)
+def test_detects_less_common_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_ignores_read_only_api_calls(code_repo: Path) -> None:
+    assert gate(code_repo, "gh api repos/o/r/pulls").returncode == 0
+    assert gate(code_repo, "gh api repos/o/r/pulls/1/comments -f body=x").returncode == 0
+
+
+def test_help_inside_body_does_not_bypass(code_repo: Path) -> None:
+    result = gate(code_repo, 'gh pr create --title t --body "adiciona a flag --help"')
+    assert result.returncode == 2
+
+
+def test_summary_must_be_in_body_not_title(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    command = 'gh pr create --title "code-review security-review" --body x'
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_missing_body_file_is_reported(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    result = gate(code_repo, "gh pr create --title t --body-file nao-existe.md")
+    assert result.returncode == 2
+    assert "não encontrei o arquivo" in result.stderr
+
+
+def test_body_file_expands_variables(code_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    monkeypatch.setenv("PR_DIR", str(code_repo))
+    assert gate(code_repo, 'gh pr create --title t -F "$PR_DIR/body.md"').returncode == 0
+
+
+def test_body_via_stdin_heredoc(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    command = f"gh pr create --title t --body-file - <<'EOF'\n{GOOD_BODY}\nEOF"
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_head_must_be_the_reviewed_commit(code_repo: Path) -> None:
+    run_git(code_repo, "branch", "other", "main")
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    result = gate(code_repo, f"gh pr create --head other --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "--head other" in result.stderr
+    assert gate(code_repo, f"gh pr create -H feature -b {json.dumps(GOOD_BODY)}").returncode == 0
+
+
+def test_pushed_branch_must_match_head(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "main")
+    result = gate(code_repo, pr_create())
+    assert result.returncode == 2
+    assert "Faça push" in result.stderr
+
+
+@pytest.mark.parametrize(("args", "recorded"), [("42", False), ("high", True), ("--fix", True)])
+def test_review_of_other_target_is_not_recorded(code_repo: Path, args: str, recorded: bool) -> None:
+    result = hook(
+        "record",
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Skill",
+            "tool_input": {"skill": "code-review", "args": args},
+        },
+        code_repo,
+    )
+    assert result.returncode == 0
+    status = subprocess.run(
+        [sys.executable, str(HOOK), "status"],
+        cwd=code_repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert ("/code-review: ok" in status) is recorded
+
+
+def test_slash_command_with_other_target_is_not_recorded(code_repo: Path) -> None:
+    prompt = "/code-review 42"
+    payload: dict[str, object] = {"hook_event_name": "UserPromptSubmit", "prompt": prompt}
+    assert hook("record", payload, code_repo).returncode == 0
+    record_skill(code_repo, "security-review")
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_unexpected_error_fails_closed(tmp_path: Path) -> None:
+    result = gate(tmp_path / "nao-existe", "gh pr create --title t")
+    assert result.returncode == 2
+    assert "erro inesperado" in result.stderr

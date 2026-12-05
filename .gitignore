@@ -2,8 +2,8 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
-build/
-dist/
+/build/
+/dist/
 
 # Ambiente e segredos
 .venv/
@@ -29,8 +29,8 @@ data/cache/
 *.webm
 
 # Caches e pesos de modelos (Demucs, transcrição etc.)
-models/
-.cache/
+/models/
+/.cache/
 *.ckpt
 *.pt
 *.pth
