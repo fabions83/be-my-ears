@@ -26,7 +26,11 @@ Limites conhecidos (é uma salvaguarda de processo, não uma barreira de seguran
 - uma skill de qualquer plugin chamada `<plugin>:code-review` conta como /code-review;
 - a detecção lê o comando como texto: cobre as formas comuns de shell, mas não interpreta
   tudo (ex.: `gh` entre aspas, aliases, scripts que chamam o gh por dentro, `$(...)` que não
-  seja `--body "$(cat arquivo)"`).
+  seja `--body "$(cat arquivo)"`);
+- o hook roda antes do comando: um arquivo de corpo escrito no mesmo comando (`cat > b.md ...;
+  gh pr create -F b.md`) é lido na versão anterior. Escreva o corpo num passo separado;
+- a dispensa do /security-review compara com origin/main (ou main), não com o `--base` do PR;
+- qualquer `cd`/`pushd` antes do gh no mesmo comando bloqueia, mesmo dentro de texto.
 A revisão humana do PR continua sendo o controle real.
 
 Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+). O CI roda os testes do
@@ -60,7 +64,7 @@ AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 # em markdown (corpo de PR, comentários) ela marca código, e bloquear essas menções
 # atrapalharia mais que ajudaria.
 _CMD_START = (
-    r"(?:^|[;&|({]|\$\(|\b(?:then|do|else|eval)\s"
+    r"(?:^|[;&|({]|\$\(|\b(?:if|elif|while|until|then|do|else|eval)\s"
     r"|\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+[\"'])"
 )
 _PREFIXES = (
@@ -68,13 +72,12 @@ _PREFIXES = (
     r"|!|env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
     r"|sudo(?:\s+-\S+(?:\s+[^-\s]\S*)?)*"
     r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*"
-    r"|xargs(?:\s+-\S+(?:\s+\d+)?)*)\s+)*"
+    r"|xargs(?:\s+-\S+(?:\s+[^-\s]\S*)?)*)\s+)*"
 )
 GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?gh\s+", re.MULTILINE)
-CD_RE = re.compile(
-    r"(?:^|[;&|({]|\b(?:then|do|else)\s)\s*(?:cd|pushd)\b|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b",
-    re.MULTILINE,
-)
+# Qualquer cd/pushd (ou env -C) antes do gh no mesmo comando. Conservador de propósito: pega
+# também `bash -c 'cd x && ...'` e `if cd x; then ...`, ao custo de falsos positivos raros.
+CD_RE = re.compile(r"(?<![\w./-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 CAT_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([\"']?)([^\"'\s)]+)\1\s*\)")
 HEREDOC_RE = re.compile(
@@ -142,6 +145,13 @@ def base_shas(cwd: Path) -> set[str]:
     return shas
 
 
+def upstream_name(cwd: Path, ref: str) -> str | None:
+    try:
+        return git(cwd, "rev-parse", "--abbrev-ref", ref)
+    except GitError:
+        return None
+
+
 def changed_files(cwd: Path) -> list[str] | None:
     """Arquivos alterados entre a base (origin/main ou main) e o HEAD; None se não der."""
     for base in BASE_CANDIDATES:
@@ -159,7 +169,7 @@ def is_plain_doc(path: str) -> bool:
     parts = Path(path).parts
     return (
         path.endswith(".md")
-        and not AGENT_DIRS.intersection(parts)
+        and not AGENT_DIRS.intersection(part.lower() for part in parts)
         and parts[-1].lower() not in AGENT_DOCS
     )
 
@@ -395,7 +405,11 @@ class Creation:
 def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
     """Todas as chamadas ao gh no comando que criam um PR."""
     found: list[Creation] = []
+    # Linhas dentro do corpo de um heredoc são texto, não comandos.
+    heredocs = [m.span(3) for m in HEREDOC_RE.finditer(command)]
     for match in GH_RE.finditer(command):
+        if any(start <= match.start() < end for start, end in heredocs):
+            continue
         rest = command[match.end() :]
         tokens = tokenize(rest)
         if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
@@ -481,7 +495,10 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
         remote = resolve(cwd, f"refs/remotes/origin/{branch}")
     pushed = {f"origin/{branch}": remote}
     if args is None or not args.head:  # branch remoto configurado, mesmo com outro nome
-        pushed.update({ref: resolve(cwd, ref) for ref in ("@{push}", "@{upstream}")})
+        for ref in ("@{push}", "@{upstream}"):
+            # Branch criada a partir de origin/main herda esse upstream; isso não é o push.
+            if upstream_name(cwd, ref) not in BASE_CANDIDATES:
+                pushed[ref] = resolve(cwd, ref)
     for name, remote_sha in pushed.items():
         if remote_sha is not None and remote_sha != sha:
             problems.append(

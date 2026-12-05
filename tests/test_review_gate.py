@@ -470,6 +470,50 @@ def test_other_body_forms_are_read(code_repo: Path) -> None:
     assert gate(code_repo, 'gh pr create --title t -b "$(< b.md)"').returncode == 0
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "if gh pr create --title t --body x; then echo ok; fi",
+        "while ! gh pr create --title t; do sleep 1; done",
+        "until gh pr create --title t; do sleep 1; done",
+        "printf 'x' | xargs -I {} gh pr create --title {}",
+    ],
+)
+def test_detects_fifth_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "prefix", ["bash -c 'cd ../x && ", "if cd ../x; then ", "builtin cd ../x; ", "command cd x; "]
+)
+def test_any_cd_before_create_is_blocked(code_repo: Path, prefix: str) -> None:
+    reviewed(code_repo)
+    result = gate(code_repo, f"{prefix}gh pr create --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "cd/pushd" in result.stderr
+
+
+def test_heredoc_lines_are_text_not_commands(code_repo: Path) -> None:
+    command = "python3 - <<'PY'\nexemplos = [\ngh pr create -t t -b x\n]\nPY"
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_mixed_case_claude_dir_needs_security_review(repo: Path) -> None:
+    commit(repo, ".Claude/agents/x.md")
+    record_skill(repo, "code-review")
+    assert gate(repo, pr_create()).returncode == 2
+
+
+def test_upstream_inherited_from_base_does_not_block(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "remote", "add", "origin", str(code_repo))
+    run_git(code_repo, "update-ref", "refs/remotes/origin/main", "main")
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD")
+    run_git(code_repo, "config", "branch.feature.remote", "origin")
+    run_git(code_repo, "config", "branch.feature.merge", "refs/heads/main")
+    assert gate(code_repo, pr_create()).returncode == 0
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")
