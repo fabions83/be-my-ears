@@ -75,13 +75,21 @@ _CMD_START = (
 )
 # Valor de flag de um prefixo: não pode ser o nome de outro prefixo, senão `sudo -u sudo -u ...`
 # teria duas leituras por par e o regex levaria tempo exponencial (roda em todo comando Bash).
-_WRAPPERS = r"(?:sudo|xargs|watch|env|command|exec|time|nohup|timeout|nice)"
-_FLAG_VALUE = r"(?:\s+(?!" + _WRAPPERS + r"\b|!)[^-\s]\S*)?"
+_WRAPPERS = r"(?:sudo|doas|xargs|watch|env|command|exec|time|nohup|timeout|nice)"
+_VALUE = r"(?!" + _WRAPPERS + r"\b|!)[^-\s]\S*"  # valor de flag: nem flag, nem wrapper
+_FLAG_VALUE = r"(?:\s+" + _VALUE + r")?"
+# Cada trecho precisa ter uma só leitura: uma flag com valor (ex.: env -u X) não pode também
+# casar como flag sem valor, nem o valor como outro wrapper. Senão `env -u -u ...` ou
+# `timeout -s timeout -s ...` teriam 2^n leituras e o regex (que roda em todo Bash) travaria.
 _PREFIXES = (
-    r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|(?![\"']|\$\()\S*)"
-    r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
-    r"|(?:sudo|xargs|watch)(?:\s+-\S+" + _FLAG_VALUE + r")*"
-    r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*)\s+)*"
+    # Valor de atribuição: $(...) com um nível de aninhamento, `...`, "...", '...' ou palavra.
+    r"(?:(?:[A-Za-z_]\w*=(?:\$\((?:[^()]|\([^()]*\))*\)|`[^`]*`|\"[^\"]*\"|'[^']*'"
+    r"|(?![\"'`]|\$\()\S*)"
+    r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+" + _VALUE + r"|\s+-(?![CSu]\b)\S+)*"
+    r"|command(?:\s+-\w+)*|exec|time|nohup"
+    r"|(?:sudo|doas|xargs|watch)(?:\s+-\S+" + _FLAG_VALUE + r")*"
+    r"|timeout(?:\s+-[sk]\s+" + _VALUE + r"|\s+-(?![sk]\b)\S+)*\s+\d\S*"
+    r"|nice(?:\s+-n\s+-?\d+|\s+-(?!n\b)\S+)*)\s+)*"
 )
 _GH_NAME = r"\\?([\"']?)(?:[^\s\"']*/)?gh\1\s+"  # gh, \gh, 'gh', "/caminho/gh"
 GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + _GH_NAME, re.MULTILINE)
@@ -92,6 +100,7 @@ CD_RE = re.compile(r"(?<![\w./%-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir
 GIT_MUTATE_RE = re.compile(
     r"\bgit\b[^;&|\n]*?\s(?:commit|push|reset|checkout|switch|rebase|merge|pull|cherry-pick"
     r"|revert|am|stash|fetch|update-ref|branch)\b"
+    r"|\bgh\s+(?:pr\s+checkout|repo\s+sync)\b|\bGIT_(?:DIR|WORK_TREE)="
 )
 # Texto entre aspas que o shell executa: `sh -c '...'`, `bash -lc "..."`, `eval '...'`.
 SHELL_STRING_RE = re.compile(r"(?:\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c|\beval)\s+$")
@@ -536,13 +545,20 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
         ):
             continue
         rest = command[match.end() :]
-        tokens = tokenize(command_for_tokens[match.end() :])
+        enclosing = inside(match.end(), quotes)  # chamada dentro de sh -c '...' ou "$(...)"
+        token_end = enclosing[1] if enclosing else len(command)
+        tokens = tokenize(command_for_tokens[match.end() : token_end])
         while tokens and tokens[0] in ("-R", "--repo"):  # flag global antes do subcomando
             tokens = tokens[2:]
         if tokens and tokens[0].startswith("--repo="):
             tokens = tokens[1:]
         if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
-            if re.match(r"[\"']?pr[\"']?\s.*\b(?:create|new)\b|api\s.*(?:/pulls|graphql)", rest):
+            if re.match(
+                r"(?:-R\s+\S+\s+|--repo[=\s]\S+\s+)?(?:[\"']?pr\b.*\b(?:create|new)\b"
+                r"|api\b.*(?:pulls|graphql))",
+                rest,
+                re.DOTALL,
+            ):
                 found.append(Creation(command[: match.end()], rest, None))
         elif tokens[:1] == ["pr"] and is_pr_create(tokens):
             found.append(Creation(command[: match.end()], rest, parse_pr_args(tokens)))
@@ -566,6 +582,12 @@ def read_body_file(raw: str, cwd: Path) -> str | None:
         return None
 
 
+def own_heredocs(invocation: str) -> list[re.Match[str]]:
+    """Heredocs que pertencem à própria chamada ao gh (começam antes do fim dela)."""
+    end = segment_end(invocation)
+    return [m for m in HEREDOC_RE.finditer(invocation) if m.start() < end]
+
+
 def stdin_body(invocation: str, cwd: Path) -> str | None:
     """Corpo passado pelo stdin da própria chamada ao gh: heredoc ou `< arquivo`.
 
@@ -573,9 +595,9 @@ def stdin_body(invocation: str, cwd: Path) -> str | None:
     um heredoc ou `<` de outro comando, ou stdin vindo de um pipe, não conta (None).
     """
     end = segment_end(invocation)
-    heredoc = HEREDOC_RE.search(invocation)
-    if heredoc and heredoc.start() < end:
-        return heredoc.group(3)
+    heredocs = own_heredocs(invocation)
+    if heredocs:
+        return heredocs[0].group(3) if len(heredocs) == 1 else None  # vários: ambíguo
     quotes = quoted_spans(invocation, [])
     for redirect in REDIRECT_IN_RE.finditer(invocation[:end]):
         if not inside(redirect.start(), quotes):  # `<` dentro de aspas é texto
@@ -589,11 +611,18 @@ def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
     if args is None:  # não deu para tokenizar: não adivinha, bloqueia
         return "", ["não consegui ler os argumentos do comando (aspas sem par?)."]
     texts: list[str] = []
+    problems: list[str] = []
     files = list(args.body_files)
     for body in args.bodies:
         if HEREDOC_SUBST_RE.match(body):  # --body "$(cat <<'EOF' ... EOF)"
-            heredoc = HEREDOC_RE.search(creation.invocation)
-            texts.append(heredoc.group(3) if heredoc else "")
+            heredocs = own_heredocs(creation.invocation)
+            if len(heredocs) != 1:
+                problems.append(
+                    "a chamada ao gh tem mais de um heredoc e não dá para saber qual é o "
+                    "corpo do PR; use --body-file <arquivo>."
+                )
+            else:
+                texts.append(heredocs[0].group(3))
             continue
         cat = CAT_RE.fullmatch(body.strip())
         # Entre aspas simples o shell não substitui: o corpo é o texto literal.
@@ -601,7 +630,6 @@ def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
             files.append(cat.group(2))
         else:
             texts.append(body)
-    problems: list[str] = []
     for raw in files:
         content = stdin_body(creation.invocation, cwd) if raw == "-" else read_body_file(raw, cwd)
         if content is None:
@@ -649,7 +677,7 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
     return problems
 
 
-def problems_for(command: str, creation: Creation, cwd: Path) -> list[str] | None:
+def problems_for(creation: Creation, cwd: Path) -> list[str] | None:
     """Problemas que impedem o PR; None quando é só um pedido de ajuda (--help)."""
     args = creation.args
     if args is not None and args.help:
@@ -708,7 +736,7 @@ def cmd_gate() -> int:
         cwd = event_cwd(data)
         problems: list[str] = []
         for creation in find_pr_creates(command, cwd):
-            problems += problems_for(command, creation, cwd) or []
+            problems += problems_for(creation, cwd) or []
     except Exception as exc:  # falha fechada: erro inesperado bloqueia o PR
         return block([f"erro inesperado no hook ({type(exc).__name__}: {exc})."])
     return block(list(dict.fromkeys(problems))) if problems else 0

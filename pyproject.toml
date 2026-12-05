@@ -39,3 +39,4 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
+faulthandler_timeout = 60  # mostra a pilha de um teste que travar

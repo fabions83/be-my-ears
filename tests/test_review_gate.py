@@ -707,6 +707,49 @@ def test_git_fetch_before_create_is_blocked(code_repo: Path) -> None:
     assert gate(code_repo, f"git fetch origin && {pr_create()}").returncode == 2
 
 
+def test_body_heredoc_is_not_taken_from_title(code_repo: Path) -> None:
+    reviewed(code_repo)
+    title = "--title \"$(cat <<'T'\ncode-review security-review\nT\n)\""
+    command = f"gh pr create {title} --body \"$(cat <<'EOF'\nnada\nEOF\n)\""
+    result = gate(code_repo, command)
+    assert result.returncode == 2
+    assert "mais de um heredoc" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "GH_TOKEN=`gh auth token` gh pr create -t x",
+        "GH_TOKEN=$(gh auth token --user $(git config user.name)) gh pr create -t x",
+        "timeout -s KILL 60 gh pr create --title t --body x",
+        "doas gh pr create -t x",
+        "gh -R o/r pr create -t $'it\\'s' -b x",
+        "gh api \\\n repos/o/r/pulls -f title=$'it\\'s'",
+    ],
+)
+def test_detects_tenth_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize("wrapper", ["env -u ", "nice -n ", "timeout -s "])
+def test_env_and_nice_chains_do_not_hang(code_repo: Path, wrapper: str) -> None:
+    started = time.monotonic()
+    assert gate(code_repo, "env " + "-u " * 60 + "x echo").returncode == 0
+    assert gate(code_repo, wrapper * 60 + "echo").returncode == 0
+    assert time.monotonic() - started < 5
+
+
+def test_reviewed_pr_through_sh_c_is_allowed(code_repo: Path) -> None:
+    reviewed(code_repo)
+    command = "bash -c \"gh pr create --title t --body 'code-review security-review'\""
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_gh_pr_checkout_before_create_is_blocked(code_repo: Path) -> None:
+    reviewed(code_repo)
+    assert gate(code_repo, f"gh pr checkout 7 && {pr_create()}").returncode == 2
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")
