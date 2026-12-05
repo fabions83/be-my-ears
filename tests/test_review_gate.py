@@ -533,6 +533,62 @@ def test_api_title_file_does_not_count_as_body(code_repo: Path) -> None:
     assert gate(code_repo, command).returncode == 2
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        'git commit -m "Ajusta texto do gh pr create"',
+        'echo "passo final; gh pr create"',
+        "git log --grep 'then gh pr new'",
+    ],
+)
+def test_quoted_text_is_not_a_command(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "eval 'gh pr create --title t'",
+        'x="$(gh pr create --title t)"',
+        'bash -c "echo oi; gh pr create --title t"',
+    ],
+)
+def test_commands_inside_shell_strings_are_detected(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_stdin_body_from_another_command_does_not_count(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "b.md").write_text("x")
+    command = f"cat b.md | gh pr create --title t -F - ; cat <<EOF\n{GOOD_BODY}\nEOF"
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_only_last_body_counts(code_repo: Path) -> None:
+    reviewed(code_repo)
+    command = f"gh pr create --title t --body {json.dumps(GOOD_BODY)} --body real"
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_single_quoted_substitution_is_literal(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "good.md").write_text(GOOD_BODY)
+    assert gate(code_repo, "gh pr create --title t --body '$(cat good.md)'").returncode == 2
+
+
+def test_git_before_create_in_same_command_is_blocked(code_repo: Path) -> None:
+    reviewed(code_repo)
+    result = gate(code_repo, f"git commit -qam x && gh pr create --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "Rode o git num comando separado" in result.stderr
+
+
+def test_unparseable_command_is_blocked_even_with_names_in_title(code_repo: Path) -> None:
+    reviewed(code_repo)
+    command = "bash -c 'gh pr create --body x --title \"code-review security-review\"'"
+    assert gate(code_repo, command).returncode == 2
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")

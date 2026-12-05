@@ -25,14 +25,13 @@ Limites conhecidos (é uma salvaguarda de processo, não uma barreira de seguran
   interrompida logo no início ainda conta;
 - uma skill de qualquer plugin chamada `<plugin>:code-review` conta como /code-review;
 - a detecção lê o comando como texto: cobre as formas comuns de shell, mas não interpreta
-  tudo (ex.: `gh` entre aspas, aliases, scripts que chamam o gh por dentro, `$(...)` que não
-  seja `--body "$(cat arquivo)"`);
+  tudo (ex.: aliases, scripts que chamam o gh por dentro, `$(...)` que não seja
+  `--body "$(cat arquivo)"`). Texto entre aspas só conta dentro de `sh -c`, `eval` e `"$(...)"`;
 - o hook roda antes do comando: um arquivo de corpo escrito no mesmo comando (`cat > b.md ...;
   gh pr create -F b.md`) é lido na versão anterior. Escreva o corpo num passo separado;
 - a dispensa do /security-review compara com origin/main (ou main), não com o `--base` do PR;
-- qualquer `cd`/`pushd` antes do gh no mesmo comando bloqueia, mesmo dentro de texto;
-- `git push && gh pr create` no mesmo comando é conferido contra o remoto de antes do push:
-  faça o push num comando separado;
+- `cd`/`pushd` ou git que muda o repositório (commit, push, reset...) antes do gh no mesmo
+  comando bloqueia, mesmo dentro de texto: rode-os num comando separado;
 - texto livre depois do slash command (`/code-review high foque no hook`) é lido como alvo, e
   a revisão não é gravada: use só nível, flags e refs.
 Formas ainda não detectadas: flags curtas agrupadas (`-dH outra`), heredoc entregue a um shell
@@ -72,7 +71,7 @@ AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 # atrapalharia mais que ajudaria.
 _CMD_START = (
     r"(?:^|[;&|({]|\$\(|\b(?:if|elif|while|until|then|do|else|eval)\s"
-    r"|\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+[\"'])"
+    r"|\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+[\"']|\beval\s+[\"'])"
 )
 _PREFIXES = (
     r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|\S*)"
@@ -85,6 +84,13 @@ GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?gh\s+", re.MU
 # Qualquer cd/pushd (ou env -C) antes do gh no mesmo comando. Conservador de propósito: pega
 # também `bash -c 'cd x && ...'` e `if cd x; then ...`, ao custo de falsos positivos raros.
 CD_RE = re.compile(r"(?<![\w./-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
+# git que muda o HEAD ou o remoto antes do gh no mesmo comando: o hook veria o estado anterior.
+GIT_MUTATE_RE = re.compile(
+    r"\bgit\b[^;&|\n]*?\s(?:commit|push|reset|checkout|switch|rebase|merge|pull|cherry-pick"
+    r"|revert|am|stash)\b"
+)
+# Texto entre aspas que o shell executa: `sh -c '...'`, `bash -lc "..."`, `eval '...'`.
+SHELL_STRING_RE = re.compile(r"(?:\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c|\beval)\s+$")
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 CAT_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([\"']?)([^\"'\s)]+)\1\s*\)")
 HEREDOC_RE = re.compile(
@@ -353,10 +359,13 @@ def parse_pr_args(tokens: list[str]) -> PrArgs:
         key, value = split_flag(token, PR_VALUE_FLAGS)
         if key in PR_VALUE_FLAGS and value is None:
             value = next(it, "")
+        # O gh usa só o último --body/--body-file; os anteriores não vão para o PR.
         if key in ("--body", "-b"):
-            parsed.bodies.append(value or "")
+            parsed.bodies = [value or ""]
+            parsed.body_files = []
         elif key in ("--body-file", "-F"):
-            parsed.body_files.append(value or "")
+            parsed.body_files = [value or ""]
+            parsed.bodies = []
         elif key in ("--head", "-H"):
             parsed.head = value
         elif key in ("--help", "-h") and (value is None or value.lower() in ("true", "1")):
@@ -410,13 +419,57 @@ class Creation:
         self.args = args  # None quando não deu para ler os argumentos
 
 
+def quoted_spans(text: str, skip: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Trechos entre aspas simples ou duplas (início, fim), pulando os trechos em `skip`."""
+    spans: list[tuple[int, int]] = []
+    i, n = 0, len(text)
+    while i < n:
+        jump = next((end for start, end in skip if start <= i < end), None)
+        if jump is not None:
+            i = jump
+            continue
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+        elif ch in "'\"":
+            j = i + 1
+            while j < n and text[j] != ch:
+                j += 2 if ch == '"' and text[j] == "\\" else 1
+            spans.append((i, j))
+            i = j + 1
+        else:
+            i += 1
+    return spans
+
+
+def inside(pos: int, spans: list[tuple[int, int]]) -> tuple[int, int] | None:
+    return next(((s, e) for s, e in spans if s <= pos < e), None)
+
+
+def segment_end(invocation: str) -> int:
+    """Fim da chamada ao gh: primeiro ; & | ou quebra de linha fora de aspas."""
+    quotes = quoted_spans(invocation, [])
+    for i, ch in enumerate(invocation):
+        if ch in ";&|\n" and inside(i, quotes) is None:
+            return i
+    return len(invocation)
+
+
 def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
     """Todas as chamadas ao gh no comando que criam um PR."""
     found: list[Creation] = []
     # Linhas dentro do corpo de um heredoc são texto, não comandos.
     heredocs = [m.span(3) for m in HEREDOC_RE.finditer(command)]
+    quotes = quoted_spans(command, heredocs)
     for match in GH_RE.finditer(command):
-        if any(start <= match.start() < end for start, end in heredocs):
+        if inside(match.start(), heredocs):
+            continue
+        quote = inside(match.start(), quotes)
+        # Entre aspas é texto (ex.: "ajusta texto do gh pr create"), salvo dentro de
+        # `sh -c '...'`/`eval '...'` ou de uma substituição "$(...)".
+        if quote and not (
+            command.startswith("$(", match.start()) or SHELL_STRING_RE.search(command[: quote[0]])
+        ):
             continue
         rest = command[match.end() :]
         tokens = tokenize(rest)
@@ -450,11 +503,16 @@ def read_body_file(raw: str, cwd: Path) -> str | None:
 
 
 def stdin_body(invocation: str, cwd: Path) -> str | None:
-    """Corpo passado pelo stdin: texto do heredoc ou arquivo de `< arquivo`."""
+    """Corpo passado pelo stdin da própria chamada ao gh: heredoc ou `< arquivo`.
+
+    Só vale o redirecionamento que aparece antes do fim da chamada (; & | ou quebra de linha);
+    um heredoc ou `<` de outro comando, ou stdin vindo de um pipe, não conta (None).
+    """
+    end = segment_end(invocation)
     heredoc = HEREDOC_RE.search(invocation)
-    if heredoc:
+    if heredoc and heredoc.start() < end:
         return heredoc.group(3)
-    redirect = REDIRECT_IN_RE.search(invocation)
+    redirect = REDIRECT_IN_RE.search(invocation[:end])
     if redirect:
         return read_body_file(redirect.group(1), cwd)
     return None
@@ -463,14 +521,14 @@ def stdin_body(invocation: str, cwd: Path) -> str | None:
 def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
     """Texto do corpo do PR e problemas encontrados ao lê-lo."""
     args = creation.args
-    if args is None:  # não deu para tokenizar: usa tudo depois de --body/-b/-F
-        match = re.search(r"(?:--body|-b|--body-file|-F)\b", creation.invocation)
-        return (creation.invocation[match.start() :] if match else ""), []
+    if args is None:  # não deu para tokenizar: não adivinha, bloqueia
+        return "", ["não consegui ler os argumentos do comando (aspas sem par?)."]
     texts: list[str] = []
     files = list(args.body_files)
     for body in args.bodies:
         cat = CAT_RE.fullmatch(body.strip())
-        if cat:  # --body "$(cat arquivo)"
+        # Entre aspas simples o shell não substitui: o corpo é o texto literal.
+        if cat and f"'{body}'" not in creation.invocation:  # --body "$(cat arquivo)"
             files.append(cat.group(2))
         else:
             texts.append(body)
@@ -525,10 +583,16 @@ def problems_for(command: str, creation: Creation, cwd: Path) -> list[str] | Non
     args = creation.args
     if args is not None and args.help:
         return None
-    if CD_RE.search(command[: len(command) - len(creation.invocation)]):
+    before = command[: len(command) - len(creation.invocation)]
+    if CD_RE.search(before):
         return [
             "o comando muda de diretório (cd/pushd) antes de criar o PR, e as revisões são "
             "conferidas no diretório da sessão. Crie o PR num comando separado, sem cd."
+        ]
+    if GIT_MUTATE_RE.search(before):
+        return [
+            "o comando roda git (commit/push/reset/checkout...) antes de criar o PR, e o hook "
+            "confere o estado de antes do comando. Rode o git num comando separado."
         ]
     try:
         sha = head_sha(cwd)
