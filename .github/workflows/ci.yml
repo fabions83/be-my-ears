@@ -39,3 +39,9 @@ jobs:
 
       - name: Pytest
         run: uv run pytest
+
+      # O hook de revisão roda com o python3 do sistema, que pode ser 3.9 (macOS).
+      - name: Hook de revisão no Python 3.9
+        run: |
+          uv python install 3.9
+          HOOK_PYTHON="$(uv python find 3.9)" uv run pytest tests/test_review_gate.py

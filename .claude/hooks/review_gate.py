@@ -14,8 +14,8 @@ Os marcadores ficam em `<git-common-dir>/be-my-ears/reviews/<sha>/`, fora da ár
 versionada. Um commit novo muda o HEAD e invalida as revisões anteriores.
 
 O /security-review é dispensado quando o diff contra a base só tem arquivos `*.md` de
-documentação. Arquivos `.md` que configuram agentes (qualquer coisa em `.claude/`, `CLAUDE.md`,
-`AGENTS.md`) não contam como documentação.
+documentação. Arquivos `.md` que configuram agentes (qualquer coisa dentro de um diretório
+`.claude/`, `CLAUDE.md`, `AGENTS.md`) não contam como documentação.
 
 Limites conhecidos (é uma salvaguarda de processo, não uma barreira de segurança):
 - quem tem acesso ao disco consegue criar marcadores à mão;
@@ -24,15 +24,18 @@ Limites conhecidos (é uma salvaguarda de processo, não uma barreira de seguran
   carregada (skills em fork, como o /code-review, disparam ao terminar). Uma revisão
   interrompida logo no início ainda conta;
 - uma skill de qualquer plugin chamada `<plugin>:code-review` conta como /code-review;
-- a detecção de comandos cobre as formas comuns de shell, não todas, e não expande `$(...)`
-  (exceto `--body "$(cat arquivo)"`).
+- a detecção lê o comando como texto: cobre as formas comuns de shell, mas não interpreta
+  tudo (ex.: `gh` entre aspas, aliases, scripts que chamam o gh por dentro, `$(...)` que não
+  seja `--body "$(cat arquivo)"`).
 A revisão humana do PR continua sendo o controle real.
 
-Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+).
+Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+). O CI roda os testes do
+hook também no Python 3.9.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -65,11 +68,12 @@ _PREFIXES = (
     r"|xargs(?:\s+-\S+(?:\s+\d+)?)*)\s+)*"
 )
 GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?gh\s+", re.MULTILINE)
-# `pr`, flags opcionais (ex.: `-R dono/repo`) e então `create` ou `new`.
-PR_CREATE_RE = re.compile(r"pr\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:create|new)\b")
+CD_RE = re.compile(r"(?:^|[;&|({]|\b(?:then|do|else)\s)\s*(?:cd|pushd)\b", re.MULTILINE)
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 CAT_RE = re.compile(r"\$\(\s*cat\s+([\"']?)([^\"'\s)]+)\1\s*\)")
-SEPARATORS = frozenset({";", "&&", "||", "|", "&", ")", ";;"})
+HEREDOC_RE = re.compile(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+REDIRECT_IN_RE = re.compile(r"(?<![<>])<\s*([^\s<>;&|]+)")
+SHELL_PUNCTUATION = frozenset("();<>|&")
 
 # Flags de `gh pr create` que recebem valor (o valor não é lido como flag).
 PR_VALUE_FLAGS = frozenset(
@@ -117,6 +121,19 @@ def markers_dir(cwd: Path, sha: str) -> Path:
     return common / "be-my-ears" / "reviews" / sha
 
 
+def base_shas(cwd: Path) -> set[str]:
+    """Commits que valem como início de uma revisão da branch inteira."""
+    shas: set[str] = set()
+    for base in BASE_CANDIDATES:
+        sha = resolve(cwd, base)
+        if sha is None:
+            continue
+        shas.add(sha)
+        with contextlib.suppress(GitError):
+            shas.add(git(cwd, "merge-base", base, "HEAD"))
+    return shas
+
+
 def changed_files(cwd: Path) -> list[str] | None:
     """Arquivos alterados entre a base (origin/main ou main) e o HEAD; None se não der."""
     for base in BASE_CANDIDATES:
@@ -131,11 +148,8 @@ def changed_files(cwd: Path) -> list[str] | None:
 
 
 def is_plain_doc(path: str) -> bool:
-    return (
-        path.endswith(".md")
-        and not path.startswith(".claude/")
-        and Path(path).name not in AGENT_DOCS
-    )
+    parts = Path(path).parts
+    return path.endswith(".md") and ".claude" not in parts and parts[-1] not in AGENT_DOCS
 
 
 def is_docs_only(files: list[str] | None) -> bool:
@@ -189,12 +203,10 @@ def review_from_event(data: dict[str, object]) -> tuple[str, str] | None:
     return None
 
 
-def review_targets(args: str) -> list[str]:
-    """Alvos explícitos (PR, branch, intervalo, caminho); níveis e flags não contam.
-
-    Num intervalo `A...B` ou `A..B`, o alvo é o lado direito (vazio = HEAD).
-    """
-    targets: list[str] = []
+def review_targets(args: str) -> list[tuple[str | None, str]]:
+    """Alvos explícitos (PR, branch, intervalo, caminho) como (início, fim); níveis e flags
+    não contam. Um alvo simples vira (None, alvo); `A...B` ou `A..B` vira (A, B)."""
+    targets: list[tuple[str | None, str]] = []
     skip_next = False
     for token in args.split():
         if skip_next:
@@ -202,9 +214,22 @@ def review_targets(args: str) -> list[str]:
         elif token == "--max-findings":
             skip_next = True
         elif not token.startswith("-") and token not in REVIEW_LEVELS:
-            right = re.split(r"\.\.\.?", token)[-1] if ".." in token else token
-            targets.append(right or "HEAD")
+            if ".." in token:
+                left, right = re.split(r"\.\.\.?", token, maxsplit=1)
+                targets.append((left or "HEAD", right or "HEAD"))
+            else:
+                targets.append((None, token))
     return targets
+
+
+def covers_head(cwd: Path, sha: str, left: str | None, right: str) -> bool:
+    """O alvo da revisão cobre a branch inteira até o HEAD?"""
+    if resolve(cwd, right) != sha:
+        return False
+    if left is None:
+        return True
+    start = resolve(cwd, left)
+    return start is not None and start in base_shas(cwd)
 
 
 def cmd_record() -> int:
@@ -219,8 +244,8 @@ def cmd_record() -> int:
         target = markers_dir(cwd, sha)
     except GitError:
         return 0
-    # Revisão de outro alvo (número de PR, outra branch, um caminho) não vale para o HEAD.
-    if any(resolve(cwd, t) != sha for t in review_targets(args)):
+    # Revisão de outro alvo (PR, outra branch, só parte da branch) não vale para o HEAD.
+    if not all(covers_head(cwd, sha, left, right) for left, right in review_targets(args)):
         return 0
     target.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -241,13 +266,16 @@ class PrArgs:
 
 
 def tokenize(invocation: str) -> list[str] | None:
-    """Tokens do comando até o próximo separador de shell; None se não der para ler."""
+    """Tokens até o primeiro operador de shell (; && | < << > etc.); None se não der para ler.
+
+    Parar nos redirecionamentos impede que o texto de um heredoc vire argumento.
+    """
     lexer = shlex.shlex(invocation, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     tokens: list[str] = []
     try:
         for token in lexer:
-            if token in SEPARATORS:
+            if token and set(token) <= SHELL_PUNCTUATION:
                 break
             tokens.append(token)
     except ValueError:
@@ -255,29 +283,50 @@ def tokenize(invocation: str) -> list[str] | None:
     return tokens
 
 
-def parse_pr_args(invocation: str) -> PrArgs | None:
-    """Argumentos de `gh pr [flags] create ...`; None se não der para ler."""
-    tokens = tokenize(invocation)
-    if tokens is None:
-        return None
+def split_flag(token: str, value_flags: frozenset[str]) -> tuple[str, str | None]:
+    """Separa `--flag=valor` e `-fvalor` em (flag, valor); valor None se vier no próximo token."""
+    if token.startswith("--"):
+        key, eq, value = token.partition("=")
+        return key, (value if eq else None)
+    if len(token) > 2 and token[:2] in value_flags:
+        return token[:2], token[2:].lstrip("=")
+    return token, None
+
+
+def is_pr_create(tokens: list[str]) -> bool:
+    """`pr [flags] create|new ...`"""
+    it = iter(tokens[1:])
+    for token in it:
+        if token in ("create", "new"):
+            return True
+        if not token.startswith("-"):
+            return False
+        key, value = split_flag(token, PR_VALUE_FLAGS)
+        if key in PR_VALUE_FLAGS and value is None:
+            next(it, "")
+    return False
+
+
+def parse_pr_args(tokens: list[str]) -> PrArgs:
     parsed = PrArgs()
     parsed.create = True
     it = iter(tokens[1:])  # pula "pr"
     for token in it:  # flags de `pr` antes do subcomando
         if token in ("create", "new"):
             break
-        if token in PR_VALUE_FLAGS:
+        key, value = split_flag(token, PR_VALUE_FLAGS)
+        if key in PR_VALUE_FLAGS and value is None:
             next(it, "")
     for token in it:
-        key, eq, value = token.partition("=")
-        if not key.startswith("-"):
+        if not token.startswith("-"):
             continue
-        if key in PR_VALUE_FLAGS and not eq:
+        key, value = split_flag(token, PR_VALUE_FLAGS)
+        if key in PR_VALUE_FLAGS and value is None:
             value = next(it, "")
         if key in ("--body", "-b"):
-            parsed.bodies.append(value)
+            parsed.bodies.append(value or "")
         elif key in ("--body-file", "-F"):
-            parsed.body_files.append(value)
+            parsed.body_files.append(value or "")
         elif key in ("--head", "-H"):
             parsed.head = value
         elif key in ("--help", "-h"):
@@ -285,23 +334,21 @@ def parse_pr_args(invocation: str) -> PrArgs | None:
     return parsed
 
 
-def parse_api_args(invocation: str) -> PrArgs | None:
-    """Lê `gh api ...`; `create` indica se a chamada cria um PR. None se não der para ler."""
-    tokens = tokenize(invocation)
-    if tokens is None:
-        return None
+def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
+    """Lê `gh api ...`; `create` indica se a chamada cria um PR."""
     parsed = PrArgs()
     endpoint = ""
     method = ""
     writes = False
     it = iter(tokens[1:])  # pula "api"
     for token in it:
-        key, eq, value = token.partition("=") if token.startswith("--") else (token, "", "")
-        if not key.startswith("-"):
+        if not token.startswith("-"):
             endpoint = endpoint or token
             continue
-        if key in API_VALUE_FLAGS and not eq:
+        key, value = split_flag(token, API_VALUE_FLAGS)
+        if key in API_VALUE_FLAGS and value is None:
             value = next(it, "")
+        value = value or ""
         if key in ("--method", "-X"):
             method = value.upper()
         elif key in ("--field", "-F", "--raw-field", "-f"):
@@ -309,12 +356,10 @@ def parse_api_args(invocation: str) -> PrArgs | None:
             name, _, field = value.partition("=")
             if key in ("--field", "-F") and field.startswith("@"):
                 parsed.body_files.append(field[1:])
-            elif name == "body":
+            elif name in ("body", "query"):
                 parsed.bodies.append(field)
             elif name == "head":
                 parsed.head = field
-            elif name == "query":
-                parsed.bodies.append(field)
         elif key == "--input":
             writes = True
             parsed.body_files.append(value)
@@ -322,23 +367,35 @@ def parse_api_args(invocation: str) -> PrArgs | None:
     if endpoint.endswith("/pulls"):
         parsed.create = method == "POST" or (not method and writes)
     elif endpoint == "graphql":
-        parsed.create = "createPullRequest" in invocation
+        texts = [invocation] + [read_body_file(f, cwd) or "" for f in parsed.body_files]
+        unreadable = any(read_body_file(f, cwd) is None for f in parsed.body_files)
+        parsed.create = unreadable or any("createPullRequest" in t for t in texts)
     return parsed
 
 
-def find_pr_create(command: str) -> tuple[str, PrArgs | None] | None:
-    """A invocação que cria um PR (texto a partir de `pr`/`api`) e seus argumentos."""
+class Creation:
+    def __init__(self, start: int, invocation: str, args: PrArgs | None) -> None:
+        self.start = start  # posição no comando onde começa a chamada ao gh
+        self.invocation = invocation  # texto a partir de `pr`/`api`
+        self.args = args  # None quando não deu para ler os argumentos
+
+
+def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
+    """Todas as chamadas ao gh no comando que criam um PR."""
+    found: list[Creation] = []
     for match in GH_RE.finditer(command):
         rest = command[match.end() :]
-        if PR_CREATE_RE.match(rest):
-            return rest, parse_pr_args(rest)
-        if re.match(r"api\s", rest):
-            api = parse_api_args(rest)
-            if api is not None and api.create:
-                return rest, api
-            if api is None and re.search(r"/pulls\b|createPullRequest", rest):
-                return rest, None  # não deu para ler: trata como criação (falha fechada)
-    return None
+        tokens = tokenize(rest)
+        if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
+            if re.match(r"[\"']?pr[\"']?\s.*\b(?:create|new)\b|api\s.*(?:/pulls|graphql)", rest):
+                found.append(Creation(match.start(), rest, None))
+        elif tokens[:1] == ["pr"] and is_pr_create(tokens):
+            found.append(Creation(match.start(), rest, parse_pr_args(tokens)))
+        elif tokens[:1] == ["api"]:
+            api = parse_api_args(tokens, rest, cwd)
+            if api.create:
+                found.append(Creation(match.start(), rest, api))
+    return found
 
 
 # --- gate: verificações ------------------------------------------------------------------
@@ -354,11 +411,23 @@ def read_body_file(raw: str, cwd: Path) -> str | None:
         return None
 
 
-def body_text(invocation: str, args: PrArgs | None, cwd: Path) -> tuple[str, list[str]]:
+def stdin_body(invocation: str, cwd: Path) -> str | None:
+    """Corpo passado pelo stdin: texto do heredoc ou arquivo de `< arquivo`."""
+    heredoc = HEREDOC_RE.search(invocation)
+    if heredoc:
+        return heredoc.group(3)
+    redirect = REDIRECT_IN_RE.search(invocation)
+    if redirect:
+        return read_body_file(redirect.group(1), cwd)
+    return None
+
+
+def body_text(creation: Creation, cwd: Path) -> tuple[str, list[str]]:
     """Texto do corpo do PR e problemas encontrados ao lê-lo."""
+    args = creation.args
     if args is None:  # não deu para tokenizar: usa tudo depois de --body/-b/-F
-        match = re.search(r"(?:--body|-b|--body-file|-F)\b", invocation)
-        return (invocation[match.start() :] if match else invocation), []
+        match = re.search(r"(?:--body|-b|--body-file|-F)\b", creation.invocation)
+        return (creation.invocation[match.start() :] if match else ""), []
     texts: list[str] = []
     files = list(args.body_files)
     for body in args.bodies:
@@ -369,12 +438,10 @@ def body_text(invocation: str, args: PrArgs | None, cwd: Path) -> tuple[str, lis
             texts.append(body)
     problems: list[str] = []
     for raw in files:
-        if raw == "-":  # corpo pelo stdin (ex.: heredoc): o texto está no próprio comando
-            texts.append(invocation)
-            continue
-        content = read_body_file(raw, cwd)
+        content = stdin_body(creation.invocation, cwd) if raw == "-" else read_body_file(raw, cwd)
         if content is None:
-            problems.append(f"não encontrei o arquivo do corpo do PR: {raw}")
+            where = "do stdin (use --body-file <arquivo>)" if raw == "-" else raw
+            problems.append(f"não consegui ler o corpo do PR {where}.")
         else:
             texts.append(content)
     return "\n".join(texts), problems
@@ -408,10 +475,16 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
     return problems
 
 
-def problems_for(invocation: str, args: PrArgs | None, cwd: Path) -> list[str] | None:
+def problems_for(command: str, creation: Creation, cwd: Path) -> list[str] | None:
     """Problemas que impedem o PR; None quando é só um pedido de ajuda (--help)."""
+    args = creation.args
     if args is not None and args.help:
         return None
+    if CD_RE.search(command[: creation.start]):
+        return [
+            "o comando muda de diretório (cd/pushd) antes de criar o PR, e as revisões são "
+            "conferidas no diretório da sessão. Crie o PR num comando separado, sem cd."
+        ]
     try:
         sha = head_sha(cwd)
         target = markers_dir(cwd, sha)
@@ -423,7 +496,7 @@ def problems_for(invocation: str, args: PrArgs | None, cwd: Path) -> list[str] |
     if missing:
         listed = " e ".join(f"/{r}" for r in missing)
         problems.append(f"falta rodar {listed} no HEAD atual ({sha[:12]}).")
-    body, read_problems = body_text(invocation, args, cwd)
+    body, read_problems = body_text(creation, cwd)
     problems += read_problems
     unsummarized = [r for r in required if r not in body.lower()]
     if unsummarized:
@@ -451,14 +524,14 @@ def block(problems: list[str]) -> int:
 def cmd_gate() -> int:
     data = read_input()
     command = str_field(sub_dict(data, "tool_input"), "command")
+    cwd = event_cwd(data)
     try:
-        found = find_pr_create(command)
-        if found is None:
-            return 0
-        problems = problems_for(*found, event_cwd(data))
+        problems: list[str] = []
+        for creation in find_pr_creates(command, cwd):
+            problems += problems_for(command, creation, cwd) or []
     except Exception as exc:  # falha fechada: erro inesperado bloqueia o PR
         return block([f"erro inesperado no hook ({type(exc).__name__}: {exc})."])
-    return block(problems) if problems else 0
+    return block(list(dict.fromkeys(problems))) if problems else 0
 
 
 def cmd_status() -> int:

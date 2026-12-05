@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 
 HOOK = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "review_gate.py"
+# O hook roda com o python3 do sistema (3.9+). O CI define HOOK_PYTHON para testar no 3.9.
+HOOK_PYTHON = os.environ.get("HOOK_PYTHON") or sys.executable
 GOOD_BODY = "Resumo /code-review: nada. Resumo /security-review: nada."
 
 
@@ -42,7 +44,7 @@ def commit(repo: Path, name: str, content: str = "x\n") -> None:
 
 def hook(mode: str, payload: dict[str, object], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(HOOK), mode],
+        [HOOK_PYTHON, str(HOOK), mode],
         input=json.dumps({"cwd": str(cwd), **payload}),
         capture_output=True,
         text=True,
@@ -219,7 +221,7 @@ def test_missing_body_file_is_reported(code_repo: Path) -> None:
     record_skill(code_repo, "security-review")
     result = gate(code_repo, "gh pr create --title t --body-file nao-existe.md")
     assert result.returncode == 2
-    assert "não encontrei o arquivo" in result.stderr
+    assert "não consegui ler o corpo do PR nao-existe.md" in result.stderr
 
 
 def test_body_file_expands_variables(code_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -269,7 +271,7 @@ def test_review_of_other_target_is_not_recorded(code_repo: Path, args: str, reco
     )
     assert result.returncode == 0
     status = subprocess.run(
-        [sys.executable, str(HOOK), "status"],
+        [HOOK_PYTHON, str(HOOK), "status"],
         cwd=code_repo,
         capture_output=True,
         text=True,
@@ -361,6 +363,61 @@ def test_api_create_reads_body_and_head_fields(code_repo: Path) -> None:
     other_head = f"gh api repos/o/r/pulls -f head=other -f body={json.dumps(GOOD_BODY)}"
     assert gate(code_repo, other_head).returncode == 2
     assert gate(code_repo, f"{base} -f body={json.dumps(GOOD_BODY)}").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --title t --body-file - <<'EOF'\nadiciona a flag -h\nEOF",
+        "gh pr create --help; gh pr create --title t --body x",
+        "gh api repos/o/r/pulls -fhead=feature -fbase=main -ftitle=t",
+        "gh api graphql -F query=@m.graphql",
+        'gh "pr" create --title t',
+        "cd .. && gh pr create --title t --body x",
+    ],
+)
+def test_detects_third_round_forms(code_repo: Path, command: str) -> None:
+    (code_repo / "m.graphql").write_text("mutation { createPullRequest(input: {}) { x } }")
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_cd_before_create_is_blocked_even_when_reviewed(code_repo: Path) -> None:
+    reviewed(code_repo)
+    result = gate(code_repo, f"cd . && gh pr create --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "cd/pushd" in result.stderr
+
+
+@pytest.mark.parametrize("args", ["HEAD..HEAD", "HEAD~1..HEAD", "main..feature~1"])
+def test_partial_range_review_is_not_recorded(code_repo: Path, args: str) -> None:
+    commit(code_repo, "src/more.py")
+    for review in ("code-review", "security-review"):
+        result = hook(
+            "record",
+            {
+                "hook_event_name": "PostToolUse",
+                "tool_name": "Skill",
+                "tool_input": {"skill": review, "args": args},
+            },
+            code_repo,
+        )
+        assert result.returncode == 0
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "empty.md").write_text("")
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    title = '--title "code-review security-review"'
+    assert gate(code_repo, f"gh pr create {title} --body-file - < empty.md").returncode == 2
+    assert gate(code_repo, "gh pr create --title t --body-file - < body.md").returncode == 0
+
+
+def test_nested_claude_dir_markdown_needs_security_review(repo: Path) -> None:
+    commit(repo, "tools/.claude/agents/x.md")
+    record_skill(repo, "code-review")
+    assert gate(repo, pr_create()).returncode == 2
 
 
 def test_unexpected_error_fails_closed(tmp_path: Path) -> None:
