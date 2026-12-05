@@ -97,10 +97,20 @@ GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + _GH_NAME, re.MULTILINE)
 # também `bash -c 'cd x && ...'` e `if cd x; then ...`, ao custo de falsos positivos raros.
 CD_RE = re.compile(r"(?<![\w./%-])(?:cd|pushd)\s|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b")
 # git que muda o HEAD ou o remoto antes do gh no mesmo comando: o hook veria o estado anterior.
+# Só o subcomando conta (git log --grep fetch não muda nada); `branch` só com -d/-m/-f/-c.
 GIT_MUTATE_RE = re.compile(
-    r"\bgit\b[^;&|\n]*?\s(?:commit|push|reset|checkout|switch|rebase|merge|pull|cherry-pick"
-    r"|revert|am|stash|fetch|update-ref|branch)\b"
+    r"\bgit(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+"
+    r"(?:commit|push|reset|checkout|switch|rebase|merge|pull|cherry-pick|revert|am|stash|fetch"
+    r"|update-ref|branch\s+(?:-[dDmMfcC]\b|--(?:delete|move|force|copy)\b))\b"
     r"|\bgh\s+(?:pr\s+checkout|repo\s+sync)\b|\bGIT_(?:DIR|WORK_TREE)="
+)
+# Leitura pelo texto quando os argumentos não dão para ler (falha fechada).
+FALLBACK_PR_RE = re.compile(
+    r"(?:-R\s+\S+\s+|--repo[=\s]\S+\s+)?[\"']?pr\b[\s\S]*?\b(?:create|new)\b"
+)
+FALLBACK_API_RE = re.compile(r"(?:-R\s+\S+\s+|--repo[=\s]\S+\s+)?api\b[\s\S]*?(?:pulls|graphql)")
+API_WRITE_HINT_RE = re.compile(
+    r"(?:^|\s)-[fF]|--(?:field|raw-field|input)\b|(?:-X|--method)\s*=?\s*POST|createPullRequest"
 )
 # Texto entre aspas que o shell executa: `sh -c '...'`, `bash -lc "..."`, `eval '...'`.
 SHELL_STRING_RE = re.compile(r"(?:\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c|\beval)\s+$")
@@ -445,7 +455,9 @@ def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
         own_call = invocation[: segment_end(invocation)]
         texts = [own_call] + [read_body_file(f, cwd) or "" for f in files]
         unreadable = any(read_body_file(f, cwd) is None for f in files)
-        parsed.create = unreadable or any("createPullRequest" in t for t in texts)
+        # Query em variável ($Q) não dá para ler: falha fechada.
+        dynamic = any("$" in b and not CAT_RE.fullmatch(b.strip()) for b in parsed.bodies)
+        parsed.create = unreadable or dynamic or any("createPullRequest" in t for t in texts)
     return parsed
 
 
@@ -553,36 +565,42 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
         if (
             quote
             and quote[0] != match.start()
-            and not command.startswith("$(", match.start())
+            # "$(...)" executa; '$(...)' entre aspas simples é texto literal
+            and not (command.startswith("$(", match.start()) and command[quote[0]] == '"')
             and not SHELL_STRING_RE.search(command[: quote[0]])
         ):
             continue
-        rest = command[match.end() :]
-        enclosing = inside(match.end(), quotes)  # chamada dentro de sh -c '...' ou "$(...)"
-        token_end = enclosing[1] if enclosing else len(command)
-        source = command_for_tokens[match.end() : token_end]
-        source = source[: segment_end(source)]  # nada da linha seguinte entra nos argumentos
-        # "$(gh ...)": aspas internas confundem a leitura; falha fechada.
+        before = command[: match.end()]
+        # Chamada dentro de sh -c '...' ou "$(...)": a aspa abre antes do subcomando do gh.
+        enclosing = inside(match.end(), quotes)
+        if enclosing is not None and enclosing[0] >= match.end():
+            enclosing = None
         in_substitution = enclosing is not None and command.startswith("$(", match.start())
-        tokens = None if in_substitution else tokenize(source)
+        in_shell_string = enclosing is not None and not in_substitution
+        token_end = enclosing[1] if enclosing else len(command)
+        rest = command[match.end() : token_end] if in_shell_string else command[match.end() :]
+        source = command_for_tokens[match.end() : token_end]
+        if in_shell_string and enclosing is not None and command[enclosing[0]] == '"':
+            source = source.replace('\\"', '"')  # sh -c "...": desfaz o escape da aspa externa
+        source = source[: segment_end(source)]  # nada da linha seguinte entra nos argumentos
+        tokens = tokenize(source)
         while tokens and tokens[0] in ("-R", "--repo"):  # flag global antes do subcomando
             tokens = tokens[2:]
         if tokens and tokens[0].startswith("--repo="):
             tokens = tokens[1:]
-        if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
-            if re.match(
-                r"(?:-R\s+\S+\s+|--repo[=\s]\S+\s+)?(?:[\"']?pr\b.*\b(?:create|new)\b"
-                r"|api\b.*(?:pulls|graphql))",
-                rest,
-                re.DOTALL,
+        if tokens is None:  # não deu para ler: decide pelo texto da própria chamada
+            own = rest[: segment_end(rest)]
+            if FALLBACK_PR_RE.match(own) or (
+                FALLBACK_API_RE.match(own) and API_WRITE_HINT_RE.search(own)
             ):
-                found.append(Creation(command[: match.end()], rest, None))
+                found.append(Creation(before, rest, None))
         elif tokens[:1] == ["pr"] and is_pr_create(tokens):
-            found.append(Creation(command[: match.end()], rest, parse_pr_args(tokens)))
+            # Em "$(gh ...)" as aspas internas cortam a leitura: sem argumentos, falha fechada.
+            found.append(Creation(before, rest, None if in_substitution else parse_pr_args(tokens)))
         elif tokens[:1] == ["api"]:
             api = parse_api_args(tokens, rest, cwd)
             if api.create:
-                found.append(Creation(command[: match.end()], rest, api))
+                found.append(Creation(before, rest, None if in_substitution else api))
     # Aspa sem fechamento (ex.: $'...' mal lido) esconderia o resto do comando: falha fechada.
     open_quote = next((s for s, e in quotes if e >= len(command)), None)
     if not found and open_quote is not None:
@@ -671,8 +689,8 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
     problems: list[str] = []
     if args is not None and args.head and "$" in args.head:
         return [
-            f"--head {args.head}: substituição de shell no --head não é suportada. Omita o "
-            "--head (o gh usa a branch atual) ou passe o nome da branch."
+            "--head com substituição de shell ($...) não é suportado. Omita o --head (o gh "
+            "usa a branch atual) ou passe o nome da branch."
         ]
     if args is not None and args.head:
         branch = args.head.split(":", 1)[-1]

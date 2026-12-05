@@ -797,6 +797,44 @@ def test_head_with_substitution_is_explained(code_repo: Path) -> None:
     assert "Omita o --head" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        'N="$(gh api repos/o/r/pulls --jq length)"; echo $N',
+        "echo \"$(gh api graphql -f query='{viewer{login}}')\"",
+        'X="$(gh pr view 1 --json url)"; echo new',
+        "git commit -m 'docs: troque $(gh pr create) por --body-file'",
+    ],
+)
+def test_read_only_or_literal_gh_is_not_blocked(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_graphql_query_in_variable_fails_closed(code_repo: Path) -> None:
+    command = 'Q=$(cat mutation.graphql); gh api graphql -f query="$Q" -f head=x'
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash -c 'gh pr create --body-file - < body.md'",
+        'bash -c "gh pr create -b \\"/code-review /security-review\\""',
+    ],
+)
+def test_reviewed_pr_inside_sh_c_reads_body(code_repo: Path, command: str) -> None:
+    reviewed(code_repo)
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    assert gate(code_repo, command).returncode == 0
+
+
+@pytest.mark.parametrize("prefix", ["git branch --show-current && ", "git log --grep fetch; "])
+def test_read_only_git_before_create_is_fine(code_repo: Path, prefix: str) -> None:
+    reviewed(code_repo)
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    assert gate(code_repo, prefix + "gh pr create -F body.md").returncode == 0
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")
