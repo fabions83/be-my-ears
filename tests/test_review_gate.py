@@ -1,0 +1,183 @@
+"""Testes do portão de revisão (.claude/hooks/review_gate.py).
+
+Cada teste cria um repositório git temporário e chama o hook como o Claude Code chama:
+JSON no stdin, código de saída 2 para bloquear.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOK = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "review_gate.py"
+GOOD_BODY = "Resumo /code-review: nada. Resumo /security-review: nada."
+
+
+def run_git(repo: Path, *args: str) -> str:
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "test",
+        "GIT_AUTHOR_EMAIL": "test@example.invalid",
+        "GIT_COMMITTER_NAME": "test",
+        "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    }
+    return subprocess.run(
+        ["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def commit(repo: Path, name: str, content: str = "x\n") -> None:
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text(content)
+    run_git(repo, "add", name)
+    run_git(repo, "commit", "-q", "-m", f"add {name}")
+
+
+def hook(mode: str, payload: dict[str, object], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(HOOK), mode],
+        input=json.dumps({"cwd": str(cwd), **payload}),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def gate(repo: Path, command: str) -> subprocess.CompletedProcess[str]:
+    return hook(
+        "gate",
+        {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}},
+        repo,
+    )
+
+
+def record_skill(repo: Path, skill: str) -> None:
+    result = hook(
+        "record",
+        {"hook_event_name": "PostToolUse", "tool_name": "Skill", "tool_input": {"skill": skill}},
+        repo,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def pr_create(body: str = GOOD_BODY) -> str:
+    return f"GH_TOKEN=x gh pr create --title t --body {json.dumps(body)}"
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    run_git(tmp_path, "init", "-q", "-b", "main")
+    commit(tmp_path, "README.md")
+    run_git(tmp_path, "checkout", "-q", "-b", "feature")
+    return tmp_path
+
+
+@pytest.fixture
+def code_repo(repo: Path) -> Path:
+    commit(repo, "src/app.py", "print('oi')\n")
+    return repo
+
+
+def test_ignores_other_commands(code_repo: Path) -> None:
+    assert gate(code_repo, "git status").returncode == 0
+    assert gate(code_repo, "gh pr view 1").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'echo "use gh pr create depois das revisões"',
+        "cat <<'EOF'\nRode `gh pr create` só no fim.\nEOF",
+        "grep -rn 'gh pr create' docs/",
+    ],
+)
+def test_ignores_mentions_of_the_command(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --title t",
+        "GH_TOKEN=$(gh auth token --user bot) gh pr create --title t",
+        "env GH_TOKEN=x gh pr new --title t",
+        "git push -u origin HEAD && gh pr create --title t",
+        "/usr/local/bin/gh pr create --title t",
+        "bash -c 'gh pr create --title t'",
+        "echo ok; $(gh pr create --title t)",
+    ],
+)
+def test_detects_command_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_blocks_without_reviews(code_repo: Path) -> None:
+    result = gate(code_repo, pr_create())
+    assert result.returncode == 2
+    assert "/code-review" in result.stderr
+    assert "/security-review" in result.stderr
+
+
+def test_blocks_with_only_code_review_on_code_diff(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    result = gate(code_repo, pr_create())
+    assert result.returncode == 2
+    assert "falta rodar /security-review" in result.stderr
+
+
+def test_allows_after_both_reviews(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "plugin:security-review")
+    assert gate(code_repo, pr_create()).returncode == 0
+
+
+def test_new_commit_invalidates_reviews(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    commit(code_repo, "src/other.py")
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_blocks_when_body_lacks_summary(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    result = gate(code_repo, pr_create(body="sem resumo"))
+    assert result.returncode == 2
+    assert "corpo do PR" in result.stderr
+
+
+def test_reads_body_file(code_repo: Path) -> None:
+    record_skill(code_repo, "code-review")
+    record_skill(code_repo, "security-review")
+    (code_repo / "body.md").write_text(GOOD_BODY)
+    assert gate(code_repo, "gh pr create --title t --body-file body.md").returncode == 0
+
+
+def test_docs_only_diff_skips_security_review(repo: Path) -> None:
+    commit(repo, "docs/guide.md")
+    record_skill(repo, "code-review")
+    assert gate(repo, pr_create(body="Resumo /code-review: nada.")).returncode == 0
+
+
+def test_user_typed_slash_command_records(code_repo: Path) -> None:
+    for prompt in ("/code-review", "/security-review high"):
+        payload: dict[str, object] = {"hook_event_name": "UserPromptSubmit", "prompt": prompt}
+        result = hook("record", payload, code_repo)
+        assert result.returncode == 0
+    assert gate(code_repo, pr_create()).returncode == 0
+
+
+def test_unrelated_skill_does_not_record(code_repo: Path) -> None:
+    record_skill(code_repo, "simplify")
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_help_is_not_blocked(code_repo: Path) -> None:
+    assert gate(code_repo, "gh pr create --help").returncode == 0

@@ -1,0 +1,55 @@
+# CLAUDE.md — be-my-ears
+
+Transcreve a parte de teclado de músicas com banda (partitura, cifra, piano roll), tudo local.
+
+## Leia antes de mudar algo
+
+- `docs/SPEC.md` — o contrato. Se não está lá, não é requisito.
+- `docs/adr/` — decisões tomadas. Decisão nova ou revertida = ADR nova.
+- `docs/architecture.md` — módulos e fronteiras.
+
+## Comandos
+
+```sh
+uv sync                      # instala dependências (Python 3.12)
+uv run pytest                # testes
+uv run ruff check .          # lint
+uv run ruff format .         # formatação (CI roda com --check)
+uv run pyright               # tipos (strict em src/be_my_ears)
+```
+
+O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push para `main`.
+
+## Convenções
+
+- Código em `src/be_my_ears/`, testes em `tests/`. Tipagem completa; sem `Any` solto.
+- Dependências só via `uv add`; `uv.lock` versionado. Versões de modelos fixadas (SPEC §4).
+- Docs e mensagens para humanos em português; identificadores de código em inglês.
+- Mudança no pipeline reporta o delta de F1 nos cenários A e B no PR (SPEC §5.2).
+
+## Fluxo: issue → branch → PR
+
+1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
+2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
+3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
+4. Antes do PR, no commit final: `/code-review` e `/security-review` (este é dispensado se o
+   diff só tiver `*.md`). O hook `.claude/hooks/review_gate.py` bloqueia `gh pr create` até
+   isso acontecer; veja o estado com `python3 .claude/hooks/review_gate.py status`.
+5. Corpo do PR: link da issue, resumo dos achados das duas revisões, como foi testado e uma
+   seção "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
+6. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.
+
+## Segurança e privacidade (repo público)
+
+- Nada de segredos, tokens, `.env`, e-mails reais, dados pessoais, detalhes de hardware ou
+  caminhos absolutos de máquina (`/Users/...`, `/home/...`) em arquivos versionados.
+- Áudio com direitos autorais nunca entra no repo. Áudio de referência fica em `data/reference/`
+  (ignorado pelo git).
+- Todo processamento de áudio é local; nada de áudio enviado a serviços externos.
+- CI só em runners hospedados pelo GitHub; nunca self-hosted. Actions fixadas por SHA.
+
+## Agentes (`.claude/agents/`)
+
+- `implementer` — implementa uma issue seguindo SPEC, ADRs e este arquivo.
+- `code-reviewer` — revisa o diff com contexto limpo (só diff + docs).
+- `eval-runner` — roda o eval e reporta o delta de F1 (o eval chega no M1).
