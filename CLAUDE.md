@@ -32,9 +32,11 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
 2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
 3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
-4. Antes do PR, no commit final: `/code-review` e `/security-review` (este é dispensado se o
-   diff só tiver `*.md`). O hook `.claude/hooks/review_gate.py` bloqueia `gh pr create` até
-   isso acontecer; veja o estado com `python3 .claude/hooks/review_gate.py status`.
+4. Antes do PR, no commit final: `/code-review` e `/security-review`. O segundo é dispensado
+   se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e
+   `SKILL.md` configuram agentes e não contam. O hook `.claude/hooks/review_gate.py` bloqueia
+   `gh pr create` até isso acontecer; veja o estado com
+   `python3 .claude/hooks/review_gate.py status`.
 5. Corpo do PR: link da issue, resumo dos achados das duas revisões, como foi testado e uma
    seção "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
 6. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.

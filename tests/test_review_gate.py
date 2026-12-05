@@ -405,6 +405,71 @@ def test_partial_range_review_is_not_recorded(code_repo: Path, args: str) -> Non
     assert gate(code_repo, pr_create()).returncode == 2
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --title t --body x --help=false",
+        "sudo -u bot gh pr create --title t",
+        "command -p gh pr create --title t",
+        "\\gh pr create --title t",
+        "! gh pr create --title t",
+        "env -C /tmp gh pr create --title t",
+    ],
+)
+def test_detects_fourth_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_env_chdir_counts_as_directory_change(code_repo: Path) -> None:
+    reviewed(code_repo)
+    result = gate(code_repo, f"env -C . gh pr create --body {json.dumps(GOOD_BODY)}")
+    assert result.returncode == 2
+    assert "cd/pushd" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "path", ["claude.md", "plugins/x/skills/y/SKILL.md", "p/.claude-plugin/a.md"]
+)
+def test_more_agent_config_markdown_needs_security_review(repo: Path, path: str) -> None:
+    commit(repo, path)
+    record_skill(repo, "code-review")
+    assert gate(repo, pr_create()).returncode == 2
+
+
+def test_pr_number_target_is_never_recorded(code_repo: Path) -> None:
+    result = hook(
+        "record",
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Skill",
+            "tool_input": {"skill": "code-review", "args": "1234"},
+        },
+        code_repo,
+    )
+    assert result.returncode == 0
+    record_skill(code_repo, "security-review")
+    assert gate(code_repo, pr_create()).returncode == 2
+
+
+def test_upstream_with_other_name_must_match_head(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "remote", "add", "origin", str(code_repo))
+    run_git(code_repo, "update-ref", "refs/remotes/origin/bme", "main")
+    run_git(code_repo, "config", "branch.feature.remote", "origin")
+    run_git(code_repo, "config", "branch.feature.merge", "refs/heads/bme")
+    result = gate(code_repo, pr_create())
+    assert result.returncode == 2
+    assert "@{upstream}" in result.stderr
+
+
+def test_other_body_forms_are_read(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "b.md").write_text(GOOD_BODY)
+    heredoc = f"gh pr create --title t --body-file - <<'PR-BODY'\n{GOOD_BODY}\nPR-BODY"
+    assert gate(code_repo, heredoc).returncode == 0
+    assert gate(code_repo, 'gh pr create --title t -b "$(< b.md)"').returncode == 0
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")

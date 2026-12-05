@@ -49,7 +49,9 @@ from typing import cast
 REVIEWS = ("code-review", "security-review")
 BASE_CANDIDATES = ("origin/main", "main")
 REVIEW_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max", "ultra"})
-AGENT_DOCS = frozenset({"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"})
+# Markdown que configura agentes (comparação sem diferenciar maiúsculas).
+AGENT_DOCS = frozenset({"claude.md", "claude.local.md", "agents.md", "skill.md"})
+AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 
 # `gh` em posição de comando: início de linha, depois de ; & | ( { $( ou de then/do/else/eval,
 # ou dentro de `sh -c "..."`. Aceita atribuições (GH_TOKEN=$(...)) e prefixos como `env`,
@@ -63,15 +65,21 @@ _CMD_START = (
 )
 _PREFIXES = (
     r"(?:(?:[A-Za-z_]\w*=(?:\$\([^)]*\)|\"[^\"]*\"|'[^']*'|\S*)"
-    r"|env(?:\s+-\S+)*|command|exec|time|sudo|nohup"
+    r"|!|env(?:\s+-[CSu]\s+\S+|\s+-\S+)*|command(?:\s+-\w+)*|exec|time|nohup"
+    r"|sudo(?:\s+-\S+(?:\s+[^-\s]\S*)?)*"
     r"|timeout(?:\s+-\S+)*\s+\S+|nice(?:\s+-n\s+\S+|\s+-\S+)*"
     r"|xargs(?:\s+-\S+(?:\s+\d+)?)*)\s+)*"
 )
-GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?gh\s+", re.MULTILINE)
-CD_RE = re.compile(r"(?:^|[;&|({]|\b(?:then|do|else)\s)\s*(?:cd|pushd)\b", re.MULTILINE)
+GH_RE = re.compile(_CMD_START + r"\s*" + _PREFIXES + r"(?:\S*/)?\\?gh\s+", re.MULTILINE)
+CD_RE = re.compile(
+    r"(?:^|[;&|({]|\b(?:then|do|else)\s)\s*(?:cd|pushd)\b|\benv\b[^;&|\n]*\s(?:-C|--chdir)\b",
+    re.MULTILINE,
+)
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
-CAT_RE = re.compile(r"\$\(\s*cat\s+([\"']?)([^\"'\s)]+)\1\s*\)")
-HEREDOC_RE = re.compile(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+CAT_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([\"']?)([^\"'\s)]+)\1\s*\)")
+HEREDOC_RE = re.compile(
+    r"<<-?\s*([\"']?)([^\s\"'<>;&|]+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
+)
 REDIRECT_IN_RE = re.compile(r"(?<![<>])<\s*([^\s<>;&|]+)")
 SHELL_PUNCTUATION = frozenset("();<>|&")
 
@@ -149,7 +157,11 @@ def changed_files(cwd: Path) -> list[str] | None:
 
 def is_plain_doc(path: str) -> bool:
     parts = Path(path).parts
-    return path.endswith(".md") and ".claude" not in parts and parts[-1] not in AGENT_DOCS
+    return (
+        path.endswith(".md")
+        and not AGENT_DIRS.intersection(parts)
+        and parts[-1].lower() not in AGENT_DOCS
+    )
 
 
 def is_docs_only(files: list[str] | None) -> bool:
@@ -224,7 +236,7 @@ def review_targets(args: str) -> list[tuple[str | None, str]]:
 
 def covers_head(cwd: Path, sha: str, left: str | None, right: str) -> bool:
     """O alvo da revisão cobre a branch inteira até o HEAD?"""
-    if resolve(cwd, right) != sha:
+    if right.isdigit() or resolve(cwd, right) != sha:  # só dígitos = número de PR
         return False
     if left is None:
         return True
@@ -329,7 +341,7 @@ def parse_pr_args(tokens: list[str]) -> PrArgs:
             parsed.body_files.append(value or "")
         elif key in ("--head", "-H"):
             parsed.head = value
-        elif key in ("--help", "-h"):
+        elif key in ("--help", "-h") and (value is None or value.lower() in ("true", "1")):
             parsed.help = True
     return parsed
 
@@ -467,11 +479,15 @@ def target_problems(args: PrArgs | None, cwd: Path, sha: str) -> list[str]:
         except GitError:
             return []
         remote = resolve(cwd, f"refs/remotes/origin/{branch}")
-    if remote is not None and remote != sha:
-        problems.append(
-            f"origin/{branch} está em {remote[:12]}, diferente do HEAD revisado ({sha[:12]}). "
-            "Faça push do HEAD antes de abrir o PR."
-        )
+    pushed = {f"origin/{branch}": remote}
+    if args is None or not args.head:  # branch remoto configurado, mesmo com outro nome
+        pushed.update({ref: resolve(cwd, ref) for ref in ("@{push}", "@{upstream}")})
+    for name, remote_sha in pushed.items():
+        if remote_sha is not None and remote_sha != sha:
+            problems.append(
+                f"{name} está em {remote_sha[:12]}, diferente do HEAD revisado ({sha[:12]}). "
+                "Faça push do HEAD antes de abrir o PR."
+            )
     return problems
 
 
@@ -480,7 +496,7 @@ def problems_for(command: str, creation: Creation, cwd: Path) -> list[str] | Non
     args = creation.args
     if args is not None and args.help:
         return None
-    if CD_RE.search(command[: creation.start]):
+    if CD_RE.search(command[: len(command) - len(creation.invocation)]):
         return [
             "o comando muda de diretório (cd/pushd) antes de criar o PR, e as revisões são "
             "conferidas no diretório da sessão. Crie o PR num comando separado, sem cd."
@@ -522,10 +538,10 @@ def block(problems: list[str]) -> int:
 
 
 def cmd_gate() -> int:
-    data = read_input()
-    command = str_field(sub_dict(data, "tool_input"), "command")
-    cwd = event_cwd(data)
     try:
+        data = read_input()
+        command = str_field(sub_dict(data, "tool_input"), "command")
+        cwd = event_cwd(data)
         problems: list[str] = []
         for creation in find_pr_creates(command, cwd):
             problems += problems_for(command, creation, cwd) or []

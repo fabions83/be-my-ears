@@ -30,7 +30,8 @@ ferramentas e pronto para o humano aprovar. Você nunca faz merge.
 ## Antes do PR
 
 1. Faça o commit final. Rode `/code-review` e `/security-review` nesse commit (o segundo pode
-   ser pulado se o diff só tiver `*.md`). Se quiser uma segunda leitura independente, chame o
+   ser pulado se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`,
+   `AGENTS.md` e `SKILL.md` não contam). Se quiser uma segunda leitura independente, chame o
    agente `code-reviewer` passando só a base e a branch, nunca o seu raciocínio.
 2. Corrija o que for relevante. Se corrigir, faça um novo commit e rode as revisões de novo:
    o hook só aceita revisões feitas no `HEAD` atual.
