@@ -514,6 +514,25 @@ def test_upstream_inherited_from_base_does_not_block(code_repo: Path) -> None:
     assert gate(code_repo, pr_create()).returncode == 0
 
 
+def test_root_repo_flag_before_pr_is_detected(code_repo: Path) -> None:
+    assert gate(code_repo, "gh -R o/r pr create --title t").returncode == 2
+    assert gate(code_repo, "gh --repo=o/r pr create --title t").returncode == 2
+
+
+def test_hash_inside_word_is_not_a_comment(code_repo: Path) -> None:
+    reviewed(code_repo)
+    run_git(code_repo, "branch", "other", "main")
+    command = f"gh pr create --body {json.dumps(GOOD_BODY)} --title Fix#1 --head other"
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_api_title_file_does_not_count_as_body(code_repo: Path) -> None:
+    reviewed(code_repo)
+    (code_repo / "t.txt").write_text("code-review security-review")
+    command = "gh api -X POST repos/o/r/pulls -f head=feature -F title=@t.txt -f body=x"
+    assert gate(code_repo, command).returncode == 2
+
+
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
     reviewed(code_repo)
     (code_repo / "empty.md").write_text("")

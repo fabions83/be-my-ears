@@ -30,7 +30,14 @@ Limites conhecidos (é uma salvaguarda de processo, não uma barreira de seguran
 - o hook roda antes do comando: um arquivo de corpo escrito no mesmo comando (`cat > b.md ...;
   gh pr create -F b.md`) é lido na versão anterior. Escreva o corpo num passo separado;
 - a dispensa do /security-review compara com origin/main (ou main), não com o `--base` do PR;
-- qualquer `cd`/`pushd` antes do gh no mesmo comando bloqueia, mesmo dentro de texto.
+- qualquer `cd`/`pushd` antes do gh no mesmo comando bloqueia, mesmo dentro de texto;
+- `git push && gh pr create` no mesmo comando é conferido contra o remoto de antes do push:
+  faça o push num comando separado;
+- texto livre depois do slash command (`/code-review high foque no hook`) é lido como alvo, e
+  a revisão não é gravada: use só nível, flags e refs.
+Formas ainda não detectadas: flags curtas agrupadas (`-dH outra`), heredoc entregue a um shell
+(`bash <<EOF`), atribuições com aspas aninhadas, `time -p`/`stdbuf`, head dentro de GraphQL ou
+de `--input`, e Markdown de instruções de outros agentes (ex.: copilot-instructions.md).
 A revisão humana do PR continua sendo o controle real.
 
 Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+). O CI roda os testes do
@@ -294,6 +301,7 @@ def tokenize(invocation: str) -> list[str] | None:
     """
     lexer = shlex.shlex(invocation, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""  # `#` no meio de uma palavra (ex.: Fix#1) não é comentário
     tokens: list[str] = []
     try:
         for token in lexer:
@@ -376,7 +384,7 @@ def parse_api_args(tokens: list[str], invocation: str, cwd: Path) -> PrArgs:
         elif key in ("--field", "-F", "--raw-field", "-f"):
             writes = True
             name, _, field = value.partition("=")
-            if key in ("--field", "-F") and field.startswith("@"):
+            if key in ("--field", "-F") and field.startswith("@") and name in ("body", "query"):
                 parsed.body_files.append(field[1:])
             elif name in ("body", "query"):
                 parsed.bodies.append(field)
@@ -412,6 +420,10 @@ def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
             continue
         rest = command[match.end() :]
         tokens = tokenize(rest)
+        while tokens and tokens[0] in ("-R", "--repo"):  # flag global antes do subcomando
+            tokens = tokens[2:]
+        if tokens and tokens[0].startswith("--repo="):
+            tokens = tokens[1:]
         if tokens is None:  # não deu para ler: decide pelo texto (falha fechada)
             if re.match(r"[\"']?pr[\"']?\s.*\b(?:create|new)\b|api\s.*(?:/pulls|graphql)", rest):
                 found.append(Creation(match.start(), rest, None))
