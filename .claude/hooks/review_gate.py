@@ -19,10 +19,10 @@ Em vez de tentar entender todas as formas de shell que criam um PR, o gate aceit
 
     [GH_TOKEN=$(gh auth token --user <conta>)] gh pr create [flags] --body-file <arquivo>
 
-Qualquer outro comando que pareça criar PR (gh pr create/new em outra forma, gh api em
-/pulls ou createPullRequest) é bloqueado com uma mensagem mostrando a forma aceita. Isso
-inclui comandos que só *mencionam* `gh pr create` num texto: nesse caso, ponha o texto num
-arquivo (ex.: `git commit -F arquivo`).
+Qualquer outro comando que pareça criar PR (gh pr create/new em outra forma, gh api com
+POST em .../pulls ou a mutation createPullRequest) é bloqueado com uma mensagem mostrando a
+forma aceita. Isso inclui comandos que só *mencionam* `gh pr create` num texto: nesse caso,
+ponha o texto num arquivo (ex.: `git commit -F arquivo`).
 
 Limites: é uma trava de processo, não uma barreira de segurança. Quem quiser burlar de
 propósito consegue (variáveis, aliases, scripts, marcador criado à mão), e o marcador é
@@ -52,7 +52,7 @@ AGENT_FILES = frozenset({"claude.md", "claude.local.md", "agents.md", "skill.md"
 
 # Flags aceitas na forma canônica: VALUE_FLAGS recebem um valor, SWITCH_FLAGS não.
 VALUE_FLAGS = frozenset(
-    {"--title", "-t", "--body", "-b", "--body-file", "-F", "--base", "-B", "--label", "-l",
+    {"--title", "-t", "--body-file", "-F", "--base", "-B", "--label", "-l",
      "--assignee", "-a", "--reviewer", "-r", "--milestone", "-m", "--project", "-p"}
 )  # fmt: skip
 SWITCH_FLAGS = frozenset({"--draft", "-d", "--dry-run", "--no-maintainer-edit"})
@@ -60,6 +60,11 @@ SWITCH_FLAGS = frozenset({"--draft", "-d", "--dry-run", "--no-maintainer-edit"})
 TOKEN_PREFIX_RE = re.compile(r"^\s*GH_TOKEN=\$\(gh auth token(?: --user [\w-]+)?\)\s+")
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 SHELL_OPERATORS = frozenset("();<>|&")
+# `gh api` cria PR com POST em .../pulls (com ou sem / e query no fim); GET é só leitura.
+PULLS_ENDPOINT_RE = re.compile(r"/pulls/?(?=[?\s\"']|$)")
+API_WRITE_RE = re.compile(
+    r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
+)
 
 CANONICAL = (
     "GH_TOKEN=$(gh auth token --user <conta>) gh pr create --title ... --body-file <arquivo>"
@@ -111,7 +116,9 @@ def required_reviews(cwd: Path) -> list[str]:
     for base in BASES:
         if resolve(cwd, base) is None:
             continue
-        files = git(cwd, "diff", "--name-only", "--no-renames", f"{base}...HEAD").splitlines()
+        # quotePath=false: nomes com acento (ex.: decisões.md) saem sem aspas nem escapes.
+        diff = ("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames")
+        files = git(cwd, *diff, f"{base}...HEAD").splitlines()
         if files and all(is_plain_doc(f) for f in files):
             return ["code-review"]
         break
@@ -185,7 +192,8 @@ def cmd_record() -> int:
 
 def looks_like_pr_creation(command: str) -> bool:
     """Detecção ampla e sem regex complexo: palavras `gh … pr … create|new` próximas, ou
-    `gh … api` com /pulls ou createPullRequest. Aspas e barras invertidas são ignoradas."""
+    `gh … api` escrevendo em .../pulls ou com createPullRequest. Aspas e barras invertidas
+    são ignoradas."""
     words = re.sub(r"[\"'\\;&|(){}<>$=`]", " ", command).split()
     for i, word in enumerate(words):
         if word.rsplit("/", 1)[-1] != "gh":
@@ -197,7 +205,10 @@ def looks_like_pr_creation(command: str) -> bool:
             sub = next((w for w in rest if not w.startswith("-") and "/" not in w), "")
             if sub in ("create", "new"):
                 return True
-        if "api" in after and re.search(r"/pulls(?![\w/?])|createpullrequest", command.lower()):
+        if "api" in after and (
+            "createpullrequest" in command.lower()
+            or (PULLS_ENDPOINT_RE.search(command) and API_WRITE_RE.search(command))
+        ):
             return True
     return False
 
@@ -207,7 +218,6 @@ class PrCommand:
 
     def __init__(self) -> None:
         self.body_files: list[str] = []
-        self.bodies: list[str] = []
 
 
 def parse_canonical(command: str) -> PrCommand | str:
@@ -245,17 +255,13 @@ def parse_canonical(command: str) -> PrCommand | str:
             return "o portão só aceita PRs contra main (--base main)."
         if flag in ("--body-file", "-F"):
             parsed.body_files.append(value)
-        elif flag in ("--body", "-b"):
-            parsed.bodies.append(value)
     return parsed
 
 
 def body_text(pr: PrCommand, cwd: Path) -> tuple[str, str | None]:
     """(texto do corpo do PR, problema ao lê-lo ou None)."""
-    if len(pr.body_files) + len(pr.bodies) != 1:
-        return "", "passe o corpo uma única vez, de preferência com --body-file <arquivo>."
-    if pr.bodies:
-        return pr.bodies[0], None
+    if len(pr.body_files) != 1:
+        return "", "passe o corpo uma única vez, com --body-file <arquivo>."
     raw = pr.body_files[0]
     if raw == "-":
         return "", "use --body-file com um caminho de arquivo (stdin não é verificável)."

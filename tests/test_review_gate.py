@@ -165,9 +165,11 @@ def test_summary_in_title_does_not_count(code_repo: Path) -> None:
     assert gate(code_repo, command).returncode == 2
 
 
-def test_inline_literal_body_is_accepted(code_repo: Path) -> None:
+def test_inline_body_is_refused(code_repo: Path) -> None:
     review_all(code_repo)
-    assert gate(code_repo, f"gh pr create --title t --body {json.dumps(SUMMARY)}").returncode == 0
+    result = gate(code_repo, f"gh pr create --title t --body {json.dumps(SUMMARY)}")
+    assert result.returncode == 2
+    assert "não é aceito" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -175,7 +177,7 @@ def test_inline_literal_body_is_accepted(code_repo: Path) -> None:
     [
         ("--body-file nao-existe.md", "não consegui ler"),
         ("--body-file -", "stdin"),
-        ("--body-file body.md --body x", "uma única vez"),
+        ("--body-file body.md -F body.md", "uma única vez"),
         ("", "uma única vez"),
     ],
 )
@@ -236,8 +238,28 @@ def test_line_continuation_and_empty_values_are_accepted(code_repo: Path) -> Non
     assert gate(code_repo, command).returncode == 0
 
 
-def test_read_only_pulls_api_is_not_blocked(code_repo: Path) -> None:
-    assert gate(code_repo, "gh api repos/o/r/pulls?state=open").returncode == 0
+@pytest.mark.parametrize(
+    "command",
+    ["gh api repos/o/r/pulls", "gh api repos/o/r/pulls?state=open", "gh api repos/o/r/pulls/1"],
+)
+def test_read_only_pulls_api_is_not_blocked(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["repos/o/r/pulls", '"repos/o/r/pulls?x=1"', "repos/o/r/pulls/"]
+)
+def test_api_post_to_pulls_is_blocked(code_repo: Path, endpoint: str) -> None:
+    review_all(code_repo)
+    assert gate(code_repo, f"gh api -X POST {endpoint} -f head=feature").returncode == 2
+    assert gate(code_repo, f"gh api {endpoint} -f head=feature -f base=main").returncode == 2
+
+
+def test_accented_docs_file_still_skips_security_review(repo: Path) -> None:
+    commit(repo, "docs/decisões.md")
+    record(repo, "code-review")
+    (repo / "body.md").write_text("Resumo /code-review: nada.")
+    assert gate(repo, PR).returncode == 0
 
 
 @pytest.mark.parametrize("command", [f"\\{PR}", 'gh "pr" create --title t --body-file body.md'])
