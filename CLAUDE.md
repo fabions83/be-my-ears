@@ -30,16 +30,24 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 ## Fluxo: issue → branch → PR
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
+   Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
+   reconhece → pare e pergunte ao humano.
 2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
 3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
 4. Antes do PR, no commit final: `/code-review` e `/security-review`. O segundo é dispensado
    se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e
-   `SKILL.md` configuram agentes e não contam. O hook `.claude/hooks/review_gate.py` bloqueia
-   `gh pr create` até isso acontecer; veja o estado com
+   `SKILL.md` configuram agentes e não contam. Veja o estado com
    `python3 .claude/hooks/review_gate.py status`.
-5. Corpo do PR: link da issue, resumo dos achados das duas revisões, como foi testado e uma
+5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões. Depois disso,
+   só corrija vulnerabilidade real ou bug de comportamento; o resto vai para o PR como
+   "achados não corrigidos" e vira issue de follow-up. Se precisar de mais, pergunte ao humano.
+6. Abra o PR num comando isolado, com o corpo num arquivo (é a única forma que o hook aceita):
+   `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
+   O hook também bloqueia comandos que só *mencionam* a criação de PR num texto (commit,
+   comentário): ponha esse texto num arquivo.
+7. Corpo do PR: link da issue, resumo dos achados das duas revisões, como foi testado e uma
    seção "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
-6. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.
+8. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.
 
 ## Segurança e privacidade (repo público)
 
