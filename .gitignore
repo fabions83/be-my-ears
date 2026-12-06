@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Ambiente e segredos
+.venv/
+.env
+.env.*
+
+# Ferramentas
+.pytest_cache/
+.ruff_cache/
+.pyright/
+.coverage
+htmlcov/
+
+# Áudio: nunca versionar (repo público, direitos autorais — SPEC §4)
+data/reference/
+data/cache/
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.webm
+*.aac
+*.aif
+*.aiff
+*.wma
+*.mp4
+*.mkv
+*.mov
+
+# Caches e pesos de modelos (Demucs, transcrição etc.)
+/models/
+/.cache/
+*.ckpt
+*.pt
+*.pth
+*.th
+*.onnx
+
+# Claude Code: configurações pessoais
+.claude/settings.local.json
+
+# Sistema
+.DS_Store

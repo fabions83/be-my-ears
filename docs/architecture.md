@@ -1,0 +1,57 @@
+# Arquitetura
+
+> Status: **proposta** (M0). Descreve o pipeline previsto na [SPEC §6](SPEC.md#6-pipeline-previsto-sujeito-a-adrs).
+> As escolhas de ferramenta e modelo de cada etapa ainda dependem do eval (M1) e são registradas
+> em [ADRs](adr/). Nenhum módulo abaixo existe ainda; os nomes são a divisão sugerida do pacote.
+
+## Visão geral
+
+```
+            ┌──────────┐   ┌────────────┐   ┌───────────────┐   ┌──────────┐   ┌──────────┐   ┌────────┐
+ link/MP3 → │  ingest  │ → │ separation │ → │ transcription │ → │ analysis │ → │ notation │ → │  web   │
+            └──────────┘   └────────────┘   └───────────────┘   └──────────┘   └──────────┘   └────────┘
+             yt-dlp,         Demucs           modelo escolhido    tempo, tom,     MIDI +         servidor
+             ffmpeg                           via eval            acordes, mãos,  MusicXML       local +
+                                                                  quantização     (music21)      página
+                                    ▲                 ▲
+                                    └──── eval ───────┘  (M1: cenários A e B, F1 de notas)
+```
+
+Cada etapa é independente: recebe a saída da anterior e grava a sua num diretório de trabalho
+por música. Isso permite rodar, testar e cachear cada etapa
+isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
+
+## Módulos e fronteiras
+
+| Módulo (`be_my_ears.*`) | Responsabilidade | Entrada | Saída | Marco |
+|---|---|---|---|---|
+| `ingest` | Baixar (YouTube) ou ler o arquivo local e normalizar o áudio | URL ou caminho (MP3, WAV, M4A, FLAC) | Áudio normalizado (WAV) | M2 |
+| `separation` | Isolar a parte de teclado do mix | Áudio normalizado | Stem(s) com o teclado | M1/M2 |
+| `transcription` | Converter áudio em notas | Stem | Lista de notas (onset, offset, pitch, velocity) | M1/M2 |
+| `analysis` | Tempo, compassos, tonalidade, acordes, divisão de mãos, quantização | Notas + áudio | Notas quantizadas por mão + grade de tempo + acordes | M3 |
+| `notation` | Gerar os arquivos de notação | Saída da análise | MIDI + MusicXML | M2/M3 |
+| `web` | Servidor local e página: partitura (OSMD), cifra, piano roll e player com time-stretch, sincronizados | MusicXML, MIDI, acordes, áudio | UI em `localhost` | M4 |
+| `eval` | Renderizar MIDIs conhecidos em áudio (cenários A e B) e medir F1 de notas com `mir_eval.transcription` | MIDIs de referência | F1 por cenário | M1 |
+
+### Regras de fronteira
+
+- **A lista de notas é o contrato central.** `transcription` só produz notas; não sabe de
+  compassos nem de mãos. `analysis` não chama modelos de áudio para transcrever.
+- **Só `ingest` toca a rede**, e só para baixar o áudio pedido pelo usuário. Nenhuma etapa envia
+  áudio para serviços externos (SPEC §4).
+- **`web` não processa áudio pesado.** Ela consome os artefatos prontos; a desaceleração é feita
+  no player.
+- **`eval` usa as mesmas funções do pipeline** que o usuário roda, para que o F1 meça o que vai
+  para a tela.
+- **Modelos fixados.** Cada etapa com modelo registra nome e versão; mesmo input → mesmo output.
+
+## Dados locais
+
+- `data/reference/`: áudio das músicas de referência (R1–R5). Ignorado pelo git.
+- Caches de modelos e diretórios de trabalho também ficam fora do git (veja `.gitignore`).
+
+## Riscos conhecidos
+
+O principal risco está na fronteira `separation` → `transcription`: synth e órgão tendem a cair
+no stem "other" do Demucs, junto com guitarras, e modelos de piano generalizam mal para synth
+(SPEC §6). Por isso o M1 compara combinações de separação e transcrição antes de escolher.
