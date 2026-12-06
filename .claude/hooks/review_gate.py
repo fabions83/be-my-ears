@@ -24,9 +24,13 @@ POST em .../pulls ou a mutation createPullRequest) é bloqueado com uma mensagem
 forma aceita. Isso inclui comandos que só *mencionam* `gh pr create` num texto: nesse caso,
 ponha o texto num arquivo (ex.: `git commit -F arquivo`).
 
-Limites: é uma trava de processo, não uma barreira de segurança. Quem quiser burlar de
-propósito consegue (variáveis, aliases, scripts, marcador criado à mão), e o marcador é
-gravado quando a revisão começa. O controle real é a revisão humana do PR na `main` protegida.
+Limites: é uma trava de processo, não uma barreira de segurança. O controle real é a revisão
+humana do PR na `main` protegida. Limites conhecidos:
+- quem quiser burlar de propósito consegue: variáveis, aliases, scripts, query GraphQL lida
+  de arquivo, marcador criado à mão;
+- o marcador é gravado quando a revisão começa, não quando termina;
+- sem `python3` no PATH o hook não roda e não bloqueia (forçar o bloqueio travaria todo Bash);
+- falsos positivos conservadores: menções em texto, `gh api .../pulls -X GET -f ...`.
 
 Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+).
 """
@@ -61,7 +65,7 @@ TOKEN_PREFIX_RE = re.compile(r"^\s*GH_TOKEN=\$\(gh auth token(?: --user [\w-]+)?
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 SHELL_OPERATORS = frozenset("();<>|&")
 # `gh api` cria PR com POST em .../pulls (com ou sem / e query no fim); GET é só leitura.
-PULLS_ENDPOINT_RE = re.compile(r"/pulls/?(?=[?\s\"']|$)")
+PULLS_ENDPOINT_RE = re.compile(r"/pulls/?(?![\w/-])")
 API_WRITE_RE = re.compile(
     r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
 )
@@ -118,7 +122,10 @@ def required_reviews(cwd: Path) -> list[str]:
             continue
         # quotePath=false: nomes com acento (ex.: decisões.md) saem sem aspas nem escapes.
         diff = ("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames")
-        files = git(cwd, *diff, f"{base}...HEAD").splitlines()
+        try:
+            files = git(cwd, *diff, f"{base}...HEAD").splitlines()
+        except GitError:  # ex.: clone raso sem merge base; na dúvida, exige as duas
+            break
         if files and all(is_plain_doc(f) for f in files):
             return ["code-review"]
         break
@@ -194,7 +201,8 @@ def looks_like_pr_creation(command: str) -> bool:
     """Detecção ampla e sem regex complexo: palavras `gh … pr … create|new` próximas, ou
     `gh … api` escrevendo em .../pulls ou com createPullRequest. Aspas e barras invertidas
     são ignoradas."""
-    words = re.sub(r"[\"'\\;&|(){}<>$=`]", " ", command).split()
+    # Aspas e barras somem (`"g"h` e `g\h` viram `gh`, como no shell); operadores separam.
+    words = re.sub(r"[;&|(){}<>$=`]", " ", re.sub(r"[\"'\\]", "", command)).split()
     for i, word in enumerate(words):
         if word.rsplit("/", 1)[-1] != "gh":
             continue

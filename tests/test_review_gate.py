@@ -279,8 +279,22 @@ def test_mentions_in_text_are_blocked_with_a_hint(code_repo: Path) -> None:
 def test_detection_is_fast_on_large_input(code_repo: Path) -> None:
     command = ("gh pr list -R a/b " * 2000) + 'echo "x' + "\\'" * 2000
     start = time.monotonic()
-    gate(code_repo, command)
+    assert gate(code_repo, command).returncode == 0
     assert time.monotonic() - start < 5
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "g\\h pr create --title t --body-file body.md",
+        '"g"h pr create --title t --body-file body.md',
+        "gh pr cr''eate --title t --body-file body.md",
+        "gh api -X POST repos/o/r/pulls|cat",
+        "gh api -X POST repos/o/r/pulls;echo",
+    ],
+)
+def test_split_words_and_glued_operators_are_detected(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
 
 
 # --- branch publicado --------------------------------------------------------------------
