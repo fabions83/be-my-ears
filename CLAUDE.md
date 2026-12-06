@@ -38,6 +38,10 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
    se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e
    `SKILL.md` configuram agentes e não contam. Veja o estado com
    `python3 .claude/hooks/review_gate.py status`.
+   O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
+   controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de
+   burlar o hook é `nit`, não bug, a menos que seja trivial de corrigir ou permita algo além de
+   pular a revisão (ex.: executar outro comando escondido).
 5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões. Depois disso,
    só corrija vulnerabilidade real ou bug de comportamento; o resto vai para o PR como
    "achados não corrigidos" e vira issue de follow-up. Se precisar de mais, pergunte ao humano.
