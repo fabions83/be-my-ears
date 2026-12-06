@@ -210,7 +210,7 @@ def looks_like_pr_creation(command: str) -> bool:
     plain = re.sub(r"[\"'\\]", "", command)
     words = re.sub(r"[;&|(){}<>$=`]", " ", plain).split()
     for i, word in enumerate(words):
-        if word.rsplit("/", 1)[-1] != "gh":
+        if word.rsplit("/", 1)[-1].lower() != "gh":  # macOS acha `GH` também
             continue
         after = words[i + 1 : i + 12]
         if "pr" in after:

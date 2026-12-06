@@ -338,6 +338,7 @@ def test_detection_is_fast_on_large_input(code_repo: Path) -> None:
     "command",
     [
         "g\\h pr create --title t --body-file body.md",
+        "GH pr create --title t --body-file body.md",
         '"g"h pr create --title t --body-file body.md',
         "gh pr cr''eate --title t --body-file body.md",
         "gh api -X POST repos/o/r/pulls|cat",
@@ -418,7 +419,12 @@ def test_unexpected_error_fails_closed(tmp_path: Path) -> None:
 def test_status_reports_missing_reviews(code_repo: Path) -> None:
     record(code_repo, "code-review")
     out = subprocess.run(
-        [HOOK_PYTHON, str(HOOK), "status"], cwd=code_repo, capture_output=True, text=True
+        [HOOK_PYTHON, str(HOOK), "status"],
+        cwd=code_repo,
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+        check=False,
     ).stdout
     assert "/code-review: ok" in out
     assert "/security-review: FALTA" in out

@@ -27,6 +27,13 @@ data/cache/
 *.ogg
 *.opus
 *.webm
+*.aac
+*.aif
+*.aiff
+*.wma
+*.mp4
+*.mkv
+*.mov
 
 # Caches e pesos de modelos (Demucs, transcrição etc.)
 /models/
