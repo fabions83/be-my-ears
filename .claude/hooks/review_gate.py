@@ -197,7 +197,7 @@ def looks_like_pr_creation(command: str) -> bool:
             sub = next((w for w in rest if not w.startswith("-") and "/" not in w), "")
             if sub in ("create", "new"):
                 return True
-        if "api" in after and re.search(r"/pulls(?![\w/])|createpullrequest", command.lower()):
+        if "api" in after and re.search(r"/pulls(?![\w/?])|createpullrequest", command.lower()):
             return True
     return False
 
@@ -212,6 +212,10 @@ class PrCommand:
 
 def parse_canonical(command: str) -> PrCommand | str:
     """PrCommand se o comando estiver na forma canônica; senão, o motivo da recusa."""
+    command = command.replace("\\\n", " ")  # continuação de linha, como no bash
+    if "\n" in command or "\r" in command:
+        # Uma quebra de linha separa comandos no shell; o PR precisa estar sozinho.
+        return "escreva o comando de criar o PR numa linha só (o corpo vai em --body-file)."
     lexer = shlex.shlex(
         TOKEN_PREFIX_RE.sub("", command, count=1), posix=True, punctuation_chars=True
     )
@@ -221,7 +225,7 @@ def parse_canonical(command: str) -> PrCommand | str:
         tokens = list(lexer)
     except ValueError:
         return "não consegui ler o comando (aspas sem fechar?)."
-    if any(set(t) <= SHELL_OPERATORS for t in tokens):
+    if any(t and set(t) <= SHELL_OPERATORS for t in tokens):
         return "crie o PR num comando isolado, sem ;, &&, |, redirecionamentos ou subshell."
     if tokens[:3] not in (["gh", "pr", "create"], ["gh", "pr", "new"]):
         return "chame o gh diretamente, sem prefixos nem flags antes de `pr create`."

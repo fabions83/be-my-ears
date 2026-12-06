@@ -222,6 +222,24 @@ def test_non_canonical_creation_is_blocked(code_repo: Path, command: str) -> Non
     assert "Forma aceita" in result.stderr
 
 
+@pytest.mark.parametrize("trailing", ["--title\nreboot", "--label\rreboot"])
+def test_newline_cannot_smuggle_a_second_command(code_repo: Path, trailing: str) -> None:
+    review_all(code_repo)
+    result = gate(code_repo, f"{PR} {trailing}")
+    assert result.returncode == 2
+    assert "numa linha só" in result.stderr
+
+
+def test_line_continuation_and_empty_values_are_accepted(code_repo: Path) -> None:
+    review_all(code_repo)
+    command = 'gh pr create --title t \\\n  --label "" --body-file body.md'
+    assert gate(code_repo, command).returncode == 0
+
+
+def test_read_only_pulls_api_is_not_blocked(code_repo: Path) -> None:
+    assert gate(code_repo, "gh api repos/o/r/pulls?state=open").returncode == 0
+
+
 @pytest.mark.parametrize("command", [f"\\{PR}", 'gh "pr" create --title t --body-file body.md'])
 def test_quoted_or_escaped_forms_are_still_checked(code_repo: Path, command: str) -> None:
     # O shell os executa exatamente como a forma canônica, então passam pelas mesmas regras.
