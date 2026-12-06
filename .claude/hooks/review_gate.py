@@ -48,7 +48,9 @@ from typing import cast
 
 REVIEWS = ("code-review", "security-review")
 BASES = ("origin/main", "main")
-REVIEW_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max", "ultra"})
+# `ultra` fica de fora: roda na nuvem sobre o que foi publicado, não sobre o HEAD local.
+REVIEW_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max"})
+MAX_BODY_CHARS = 1_000_000
 
 # Markdown que configura agentes não conta como "só documentação".
 AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
@@ -64,6 +66,9 @@ SWITCH_FLAGS = frozenset({"--draft", "-d", "--dry-run", "--no-maintainer-edit"})
 TOKEN_PREFIX_RE = re.compile(r"^\s*GH_TOKEN=\$\(gh auth token(?: --user [\w-]+)?\)\s+")
 SLASH_RE = re.compile(r"^\s*/(code-review|security-review)(?=\s|$)(.*)$", re.DOTALL)
 SHELL_OPERATORS = frozenset("();<>|&")
+# Caracteres que o shell pode expandir (variáveis, comandos, chaves, curingas, ~). Como o shlex
+# tira as aspas, o gate recusa todos, mesmo quando estavam entre aspas: é conservador.
+EXPANSION_CHARS = frozenset("$`{}*?[]~")
 # `gh api` cria PR com POST em .../pulls (com ou sem / e query no fim); GET é só leitura.
 PULLS_ENDPOINT_RE = re.compile(r"/pulls/?(?![\w/-])")
 API_WRITE_RE = re.compile(
@@ -202,7 +207,8 @@ def looks_like_pr_creation(command: str) -> bool:
     `gh … api` escrevendo em .../pulls ou com createPullRequest. Aspas e barras invertidas
     são ignoradas."""
     # Aspas e barras somem (`"g"h` e `g\h` viram `gh`, como no shell); operadores separam.
-    words = re.sub(r"[;&|(){}<>$=`]", " ", re.sub(r"[\"'\\]", "", command)).split()
+    plain = re.sub(r"[\"'\\]", "", command)
+    words = re.sub(r"[;&|(){}<>$=`]", " ", plain).split()
     for i, word in enumerate(words):
         if word.rsplit("/", 1)[-1] != "gh":
             continue
@@ -214,8 +220,8 @@ def looks_like_pr_creation(command: str) -> bool:
             if sub in ("create", "new"):
                 return True
         if "api" in after and (
-            "createpullrequest" in command.lower()
-            or (PULLS_ENDPOINT_RE.search(command) and API_WRITE_RE.search(command))
+            "createpullrequest" in plain.lower()
+            or (PULLS_ENDPOINT_RE.search(plain) and API_WRITE_RE.search(plain))
         ):
             return True
     return False
@@ -230,7 +236,6 @@ class PrCommand:
 
 def parse_canonical(command: str) -> PrCommand | str:
     """PrCommand se o comando estiver na forma canônica; senão, o motivo da recusa."""
-    command = command.replace("\\\n", " ")  # continuação de linha, como no bash
     if "\n" in command or "\r" in command:
         # Uma quebra de linha separa comandos no shell; o PR precisa estar sozinho.
         return "escreva o comando de criar o PR numa linha só (o corpo vai em --body-file)."
@@ -247,8 +252,8 @@ def parse_canonical(command: str) -> PrCommand | str:
         return "crie o PR num comando isolado, sem ;, &&, |, redirecionamentos ou subshell."
     if tokens[:3] not in (["gh", "pr", "create"], ["gh", "pr", "new"]):
         return "chame o gh diretamente, sem prefixos nem flags antes de `pr create`."
-    if any("$" in t or "`" in t for t in tokens):
-        return "sem expansão de shell ($, crase) nos argumentos; ponha o corpo num arquivo."
+    if any(EXPANSION_CHARS.intersection(t) for t in tokens):
+        return "sem expansão de shell ($, crase, chaves, curingas, ~) nos argumentos."
     parsed = PrCommand()
     args = iter(tokens[3:])
     for token in args:
@@ -273,9 +278,14 @@ def body_text(pr: PrCommand, cwd: Path) -> tuple[str, str | None]:
     raw = pr.body_files[0]
     if raw == "-":
         return "", "use --body-file com um caminho de arquivo (stdin não é verificável)."
-    path = Path(raw).expanduser()
+    path = Path(raw) if Path(raw).is_absolute() else cwd / raw
+    if not path.exists():
+        return "", f"não consegui ler o arquivo do corpo: {raw} não existe."
+    if not path.is_file():  # FIFO ou dispositivo travariam a leitura
+        return "", f"o corpo do PR precisa ser um arquivo comum: {raw}"
     try:
-        return (path if path.is_absolute() else cwd / path).read_text(errors="replace"), None
+        with path.open(errors="replace") as f:
+            return f.read(MAX_BODY_CHARS), None
     except OSError:
         return "", f"não consegui ler o arquivo do corpo: {raw}"
 

@@ -27,18 +27,21 @@ PR_AS_AGENT = f"GH_TOKEN=$(gh auth token --user bot) {PR}"
 # --- infraestrutura ----------------------------------------------------------------------
 
 
+# Git isolado da configuração de quem roda os testes (global e do sistema).
+GIT_ENV = {
+    **os.environ,
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+}
+
+
 def run_git(repo: Path, *args: str) -> str:
-    env = {
-        **os.environ,
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_AUTHOR_NAME": "test",
-        "GIT_AUTHOR_EMAIL": "test@example.invalid",
-        "GIT_COMMITTER_NAME": "test",
-        "GIT_COMMITTER_EMAIL": "test@example.invalid",
-    }
     return subprocess.run(
-        ["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True
+        ["git", *args], cwd=repo, env=GIT_ENV, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
@@ -53,6 +56,7 @@ def hook(mode: str, payload: dict[str, object], cwd: Path) -> subprocess.Complet
     return subprocess.run(
         [HOOK_PYTHON, str(HOOK), mode],
         input=json.dumps({"cwd": str(cwd), **payload}),
+        env=GIT_ENV,
         capture_output=True,
         text=True,
         check=False,
@@ -232,10 +236,57 @@ def test_newline_cannot_smuggle_a_second_command(code_repo: Path, trailing: str)
     assert "numa linha só" in result.stderr
 
 
-def test_line_continuation_and_empty_values_are_accepted(code_repo: Path) -> None:
+def test_empty_values_are_accepted(code_repo: Path) -> None:
     review_all(code_repo)
-    command = 'gh pr create --title t \\\n  --label "" --body-file body.md'
-    assert gate(code_repo, command).returncode == 0
+    assert gate(code_repo, 'gh pr create --title t --label "" --body-file body.md').returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr create --title t \\\n  --body-file body.md",
+        "gh pr create --title t --body-file body.md --label x\\\\\npython3 -m http.server",
+    ],
+)
+def test_any_newline_is_refused(code_repo: Path, command: str) -> None:
+    review_all(code_repo)
+    assert gate(code_repo, command).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "--title {T,--head=other} --body-file body.md",
+        "--title t --label * --body-file body.md",
+        "--title t --body-file ~/body.md",
+        "--title 'custo [x]' --body-file body.md",
+    ],
+)
+def test_shell_expansion_is_refused(code_repo: Path, args: str) -> None:
+    review_all(code_repo)
+    result = gate(code_repo, f"gh pr create {args}")
+    assert result.returncode == 2
+    assert "expansão de shell" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api repos/o/r/pulls '-f' head=x '-f' base=main",
+        'gh api repos/o/r/pu"l"ls -f head=x -f base=main',
+        'gh api graphql -f query="mutation{createPull""Request(x)}"',
+    ],
+)
+def test_quotes_do_not_hide_api_creation(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_body_file_must_be_a_regular_file(code_repo: Path) -> None:
+    review_all(code_repo)
+    os.mkfifo(code_repo / "pipe.md")
+    result = gate(code_repo, "gh pr create --title t --body-file pipe.md")
+    assert result.returncode == 2
+    assert "arquivo comum" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -315,6 +366,8 @@ def test_upstream_inherited_from_base_does_not_block(code_repo: Path) -> None:
     run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD")
     run_git(code_repo, "config", "branch.feature.remote", "origin")
     run_git(code_repo, "config", "branch.feature.merge", "refs/heads/main")
+    # Com push.default=upstream, @{push} aponta para origin/main (a base): deve ser ignorado.
+    run_git(code_repo, "config", "push.default", "upstream")
     assert gate(code_repo, PR).returncode == 0
 
 
@@ -327,7 +380,7 @@ def test_plugin_prefixed_skill_and_typed_command_record(code_repo: Path) -> None
     assert gate(code_repo, PR).returncode == 0
 
 
-@pytest.mark.parametrize("args", ["42", "main..HEAD", "outra-branch", "foque no hook"])
+@pytest.mark.parametrize("args", ["42", "main..HEAD", "outra-branch", "foque no hook", "ultra"])
 def test_review_with_explicit_target_is_not_recorded(code_repo: Path, args: str) -> None:
     record(code_repo, "code-review", args)
     record(code_repo, "security-review")
