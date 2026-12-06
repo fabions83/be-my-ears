@@ -70,13 +70,14 @@ AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 # em markdown (corpo de PR, comentários) ela marca código, e bloquear essas menções
 # atrapalharia mais que ajudaria.
 _CMD_START = (
-    r"(?:^|[;&|({]|\$\(|\b(?:if|elif|while|until|then|do|else|eval)\s"
+    r"(?:^|[;&|({)]|\$\(|\b(?:if|elif|while|until|then|do|else|eval|coproc)\s"
     r"|\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+[\"']|\beval\s+[\"'])"
 )
 # Valor de flag de um prefixo: não pode ser o nome de outro prefixo, senão `sudo -u sudo -u ...`
 # teria duas leituras por par e o regex levaria tempo exponencial (roda em todo comando Bash).
-_WRAPPERS = r"(?:sudo|doas|xargs|watch|env|command|exec|time|nohup|timeout|nice)"
-_VALUE = r"(?!" + _WRAPPERS + r"\b|!)[^-\s]\S*"  # valor de flag: nem flag, nem wrapper
+_WRAPPERS = r"(?:sudo|doas|xargs|watch|arch|caffeinate|env|command|exec|time|nohup|timeout|nice)"
+# Valor de flag: nem flag, nem wrapper, nem atribuição (X=1), nem redirecionamento (2>&1).
+_VALUE = r"(?!" + _WRAPPERS + r"\b|!|[A-Za-z_]\w*=|\d*[<>&])[^-\s]\S*"
 _FLAG_VALUE = r"(?:\s+" + _VALUE + r")?"
 # Cada trecho precisa ter uma só leitura: uma flag com valor (ex.: env -u X) não pode também
 # casar como flag sem valor, nem o valor como outro wrapper. Senão `env -u -u ...` ou
@@ -86,8 +87,10 @@ _PREFIXES = (
     r"(?:(?:[A-Za-z_]\w*=(?:\$\((?:[^()]|\([^()]*\))*\)|`[^`]*`|\"[^\"]*\"|'[^']*'"
     r"|(?![\"'`]|\$\()\S*)"
     r"|!|(?:\S*/)?env(?:\s+-[CSu]\s+" + _VALUE + r"|\s+-(?![CSu]\b)\S+)*"
-    r"|command(?:\s+-\w+)*|exec|time|nohup"
-    r"|(?:sudo|doas|xargs|watch)(?:\s+-\S+" + _FLAG_VALUE + r")*"
+    r"|command(?:\s+-\w+)*|exec(?:\s+-a\s+" + _VALUE + r"|\s+-[cl])*|time|nohup"
+    r"|(?:sudo|doas|xargs|watch|arch|caffeinate)(?:\s+-\S+" + _FLAG_VALUE + r")*"
+    # 3. redirecionamento antes do comando: 2>/dev/null, >log, < arquivo, 2>&1
+    r"|\d*(?:>>|&>>?|[<>]&?)\s*[^\s;&|<>]+"
     r"|timeout(?:\s+-[sk]\s+" + _VALUE + r"|\s+-(?![sk]\b)\S+)*\s+\d\S*"
     r"|nice(?:\s+-n\s+-?\d+|\s+-(?!n\b)\S+)*)\s+)*"
 )
@@ -122,6 +125,7 @@ HEREDOC_RE = re.compile(
 HEREDOC_SUBST_RE = re.compile(r"\s*\$\(\s*cat\s*<<")
 REDIRECT_IN_RE = re.compile(r"(?<![<>])<\s*([^\s<>;&|]+)")
 SHELL_PUNCTUATION = frozenset("();<>|&")
+MAX_BODY_BYTES = 1_000_000
 STOP_TOKENS = frozenset({";", "&&", "||", "|", "&", ";;", "(", ")", "|&"})
 
 # Flags de `gh pr create` que recebem valor (o valor não é lido como flag).
@@ -493,7 +497,7 @@ def scan(text: str, skip: list[Span]) -> tuple[list[Span], list[Span]]:
                 j += 2 if (quote == '"' or ansi_c) and text[j] == "\\" else 1
             quotes.append((i, j))  # j == n: aspa sem fechamento
             i = j + 1
-        elif ch == "#" and (i == 0 or text[i - 1] in " \t\n;&|()"):
+        elif ch == "#" and (i == 0 or (text[i - 1] in " \t\n;&|(" and text[i - 2 : i - 1] != "\\")):
             j = text.find("\n", i)
             j = n if j < 0 else j
             comments.append((i, j))
@@ -542,11 +546,27 @@ def segment_end(invocation: str) -> int:
     return len(invocation)
 
 
+def real_heredocs(command: str) -> list[Span]:
+    """Corpos de heredoc cujo `<<` está fora de aspas e de comentários (`echo "<<EOF"` não é
+    heredoc). Cada candidato é conferido com os heredocs anteriores já aceitos."""
+    bodies: list[Span] = []
+    for m in HEREDOC_RE.finditer(command):
+        if any(start <= m.start() < end for start, end in bodies):
+            continue
+        prefix = command[: m.start()]
+        quotes, comments = scan(prefix, bodies)
+        open_quote = any(end >= len(prefix) for _, end in quotes)
+        in_comment = any(end >= len(prefix) for _, end in comments)
+        if not open_quote and not in_comment:
+            bodies.append(m.span(3))
+    return bodies
+
+
 def find_pr_creates(command: str, cwd: Path) -> list[Creation]:
     """Todas as chamadas ao gh no comando que criam um PR."""
     found: list[Creation] = []
     # Linhas dentro do corpo de um heredoc são texto, não comandos; comentários também não.
-    heredocs = [m.span(3) for m in HEREDOC_RE.finditer(command)]
+    heredocs = real_heredocs(command)
     command = blank_comments(command, heredocs)
     # Para ler os argumentos, o corpo dos heredocs vira espaços: aspas e parênteses dentro dele
     # são texto literal para o bash e confundiriam o shlex.
@@ -618,7 +638,10 @@ def read_body_file(raw: str, cwd: Path) -> str | None:
         path = Path(os.path.expanduser(os.path.expandvars(raw)))
         if not path.is_absolute():
             path = cwd / path
-        return path.read_text(errors="replace")
+        if not path.is_file():  # FIFO, /dev/zero etc. travariam o hook: falha fechada
+            return None
+        with path.open("rb") as handle:
+            return handle.read(MAX_BODY_BYTES).decode(errors="replace")
     except (OSError, RuntimeError, ValueError):
         return None
 
@@ -755,7 +778,7 @@ def problems_for(creation: Creation, cwd: Path) -> list[str] | None:
         problems.append(f"falta rodar {listed} no HEAD atual ({sha[:12]}).")
     body, read_problems = body_text(creation, cwd)
     problems += read_problems
-    unsummarized = [r for r in required if r not in body.lower()]
+    unsummarized = [r for r in required if not re.search(rf"(?<![\w-]){r}(?![\w-])", body, re.I)]
     if unsummarized:
         listed = " e ".join(f"/{r}" for r in unsummarized)
         problems.append(

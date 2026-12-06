@@ -6,6 +6,8 @@ JSON no stdin, código de saída 2 para bloquear.
 
 from __future__ import annotations
 
+import importlib.util
+import itertools
 import json
 import os
 import subprocess
@@ -833,6 +835,62 @@ def test_read_only_git_before_create_is_fine(code_repo: Path, prefix: str) -> No
     reviewed(code_repo)
     (code_repo / "body.md").write_text(GOOD_BODY)
     assert gate(code_repo, prefix + "gh pr create -F body.md").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x\\ #y; gh pr create --fill",
+        "echo $(date)#x; gh pr create --fill",
+        'echo "<<EOF"\ngh pr create --fill\nEOF',
+        "# nota <<EOF\ngh pr create --fill\nEOF",
+        "2>/dev/null gh pr create --fill",
+        ">out.log gh pr create --fill",
+        "X=1 2>&1 gh pr create --fill",
+        "case x in x) gh pr create --fill;; esac",
+        "coproc gh pr create --fill",
+        "exec -a x gh pr create --fill",
+        "arch -arm64 gh pr create --fill",
+        "caffeinate -i gh pr create --fill",
+    ],
+)
+def test_detects_thirteenth_round_forms(code_repo: Path, command: str) -> None:
+    assert gate(code_repo, command).returncode == 2
+
+
+def test_fifo_body_file_fails_closed_without_hanging(code_repo: Path) -> None:
+    reviewed(code_repo)
+    os.mkfifo(code_repo / "b")
+    started = time.monotonic()
+    assert gate(code_repo, "gh pr create -t t -F b").returncode == 2
+    assert gate(code_repo, "gh pr create -t t -F /dev/zero").returncode == 2
+    assert time.monotonic() - started < 5
+
+
+def test_agent_name_is_not_a_review_summary(code_repo: Path) -> None:
+    reviewed(code_repo)
+    body = "Segunda leitura pelo agente code-reviewer; /security-review: nada."
+    assert gate(code_repo, pr_create(body=body)).returncode == 2
+
+
+FUZZ_UNITS = [
+    'X="v"', "X=1", "X=$(a)", "X=`a`", "2>&1", ">o", "> o", "<i", "!", "sudo -u x", "sudo -u",
+    "doas -u x", "xargs -a x", "xargs -I {}", "watch -n 5", "arch -arm64", "caffeinate -i",
+    "env -u y", "env -u", "env -i", "env", "command -p", "exec -a n", "exec", "time", "nohup",
+    "timeout 5", "timeout -s KILL 5", "nice -n 5", "nice", ")", "-u", "-x", "x", "5",
+]  # fmt: skip
+
+
+def test_prefix_regex_has_no_exponential_backtracking() -> None:
+    """O regex roda em todo comando Bash: nenhuma combinação de prefixos pode travar."""
+    spec = importlib.util.spec_from_file_location("review_gate", HOOK)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    started = time.monotonic()
+    for a, b in itertools.product(FUZZ_UNITS, repeat=2):
+        list(module.GH_RE.finditer(f"{a} {b} " * 20 + "echo"))
+    assert time.monotonic() - started < 10
 
 
 def test_stdin_body_must_hold_the_summary(code_repo: Path) -> None:
