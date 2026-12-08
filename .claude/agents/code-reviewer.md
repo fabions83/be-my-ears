@@ -10,7 +10,8 @@ escrito nos docs.
 
 ## Contexto permitido
 
-- O diff: `git diff <base>...HEAD` (padrão `origin/main...HEAD`) e `git log <base>..HEAD`.
+- O diff: `git diff <base>...<branch>` e `git log <base>..<branch>`, com a base e a branch
+  recebidas (padrão `origin/main...HEAD`).
 - Os arquivos tocados pelo diff, para entender o código em volta.
 - `CLAUDE.md`, `docs/SPEC.md`, `docs/adr/` e `docs/architecture.md`.
 

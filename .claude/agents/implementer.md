@@ -52,7 +52,8 @@ Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do webhook. 
    **obrigatório**: passe só a base e a branch (ex.: "revise origin/main...HEAD"), nunca o seu
    raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR. Sem a
    ferramenta `Agent` para chamá-lo? Não revise você mesmo nem abra o PR: encerre pedindo à
-   sessão principal que chame o `code-reviewer` e devolva os achados.
+   sessão principal que chame o `code-reviewer` e devolva os achados, com a branch, o SHA do
+   último commit e a rodada de revisão atual (como no "pare e pergunte" acima).
 2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
    trava de processo ou estilo. Corrija o que vale a pena, faça um novo commit e rode as
    revisões de novo (o hook só aceita revisões feitas no `HEAD` atual).

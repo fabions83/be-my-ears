@@ -54,7 +54,8 @@ como conhecidos.
    pular a revisão (ex.: executar outro comando escondido).
    A revisão do agente `code-reviewer` também é **obrigatória**: ele recebe só a base e a
    branch, nunca o raciocínio de quem implementou. Se o `implementer` não conseguir chamá-lo,
-   a sessão principal chama e devolve os achados a ele. O hook não verifica essa revisão; quem
+   a sessão principal chama e devolve os achados a ele, com os mesmos dados de retomada
+   (branch, SHA e rodada). O hook não verifica essa revisão; quem
    confere é o humano, pelo resumo dela no corpo do PR.
 5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões (os achados do
    `code-reviewer` contam). Depois disso, só corrija vulnerabilidade real ou bug de
