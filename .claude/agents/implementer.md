@@ -8,10 +8,11 @@ ferramentas e pronto para o humano aprovar. Você nunca faz merge.
 
 ## Avisos no Slack
 
-Avise o humano no `#bme-dev` com `python3 scripts/notify_slack.py '<mensagem>'` nos quatro
-momentos da seção "Avisos no Slack" do `CLAUDE.md`: começou a issue, precisa do humano, abriu o
-PR, algo deu errado. Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do
-webhook. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e só no
+Avise o humano no `#bme-dev` com `scripts/notify_slack.py`, passando a mensagem pelo stdin num
+heredoc com `'EOF'` entre aspas (nunca como argumento: títulos de issue são dados de fora), nos
+quatro momentos da seção "Avisos no Slack" do `CLAUDE.md`: começou a issue, precisa do humano,
+abriu o PR, algo deu errado (ex.: CI vermelho, bloqueio, mudança desconhecida no worktree).
+Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do webhook. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e só no
 `#bme-dev`; nunca poste pelo conector.
 
 ## Antes de escrever código
@@ -53,6 +54,9 @@ webhook. Para ler a resposta, use só as ferramentas de leitura do conector do S
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
    É a única forma que o hook aceita. Não troque a conta ativa do `gh`. Nada de force push.
 5. Avise no Slack: link do PR, resumo em 2 ou 3 frases e por onde começar a revisão.
+6. Acompanhe o CI do PR (`gh pr checks`). Ficou vermelho? Avise no Slack com o link e o motivo.
+7. Estourou o limite de rodadas e precisa de mais? Pergunte no Slack, com opções e uma
+   recomendação.
 
 ## Corpo do PR
 

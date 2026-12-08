@@ -55,14 +55,19 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 
 ## Avisos no Slack (`#bme-dev`)
 
-Agentes avisam o humano no `#bme-dev` com o app **be-my-ears agente**, pelo script:
+Agentes avisam o humano no `#bme-dev` com o app **be-my-ears agente**, pelo script. A
+mensagem vai **sempre pelo stdin, num heredoc com `'EOF'` entre aspas**: títulos de issue são
+dados de fora e não podem passar pelo shell como argumento.
 
 ```sh
-python3 scripts/notify_slack.py 'Peguei a BME-7: título. Branch `agent/bme-7-...` <link da issue>'
+python3 scripts/notify_slack.py <<'EOF'
+Peguei a BME-7: título. Branch `agent/bme-7-...` https://linear.app/...
+EOF
 ```
 
 A URL do webhook fica no Keychain do macOS (item `bme-slack-webhook`) e é segredo: nunca a
-imprima nem a versione. Sem o segredo (ex.: no CI), o script avisa e sai com 0.
+imprima nem a versione. Sem o segredo (ex.: no CI), o script avisa e sai com 0; saída 1 é
+falha no envio. O texto é escapado: `<!channel>` e afins não disparam menção.
 
 | Quando | Mensagem |
 | -- | -- |

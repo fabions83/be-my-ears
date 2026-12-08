@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import json
 import subprocess
@@ -91,21 +92,40 @@ def test_reads_message_from_stdin() -> None:
     assert json.loads(poster.calls[0][1])["text"] == "texto do stdin"
 
 
-@pytest.mark.parametrize(
-    ("stdout", "returncode"),
-    [
-        ("", 44),  # item não existe
-        ("https://example.com/not-slack\n", 0),  # valor que não é webhook do Slack
-    ],
-)
-def test_missing_secret_warns_and_exits_zero(
-    stdout: str, returncode: int, capsys: pytest.CaptureFixture[str]
-) -> None:
-    runner, _ = keychain(stdout=stdout, returncode=returncode)
+def test_missing_secret_warns_and_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    runner, _ = keychain(stdout="", returncode=44)  # 44 = item não existe
     poster = FakePoster()
     assert run(["oi"], runner=runner, poster=poster) == 0
     assert poster.calls == []
     assert "não encontrado" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("stdout", "returncode"),
+    [
+        ("", 51),  # acesso negado / Keychain trancado
+        ("https://example.com/not-slack\n", 0),  # valor que não é webhook do Slack
+    ],
+)
+def test_unreadable_secret_exits_one(
+    stdout: str, returncode: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner, _ = keychain(stdout=stdout, returncode=returncode)
+    poster = FakePoster()
+    assert run(["oi"], runner=runner, poster=poster) == 1
+    assert poster.calls == []
+    err = capsys.readouterr().err
+    assert "não enviado" in err
+    assert "example.com" not in err
+
+
+def test_keychain_timeout_exits_one() -> None:
+    def runner(args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(list(args), 10)
+
+    poster = FakePoster()
+    assert run(["oi"], runner=runner, poster=poster) == 1
+    assert poster.calls == []
 
 
 def test_no_security_binary_exits_zero() -> None:
@@ -124,6 +144,19 @@ def test_rejects_empty_or_long_message(text: str) -> None:
     assert poster.calls == []
 
 
+def test_no_args_and_terminal_stdin_does_not_hang() -> None:
+    poster = FakePoster()
+    assert ns.main([], stdin_text=lambda: None, runner=keychain()[0], poster=poster) == 2
+    assert poster.calls == []
+
+
+def test_escapes_slack_control_sequences() -> None:
+    poster = FakePoster()
+    assert run(["<!channel> a < b & c <@U123>"], poster=poster) == 0
+    text = json.loads(poster.calls[0][1])["text"]
+    assert text == "&lt;!channel&gt; a &lt; b &amp; c &lt;@U123&gt;"
+
+
 @pytest.mark.parametrize(
     "poster",
     [
@@ -131,6 +164,8 @@ def test_rejects_empty_or_long_message(text: str) -> None:
         FakePoster(error=urllib.error.HTTPError(FAKE_URL, 404, "no_service", Message(), None)),
         FakePoster(error=urllib.error.URLError(f"falhou em {FAKE_URL}")),
         FakePoster(error=TimeoutError()),
+        FakePoster(error=http.client.IncompleteRead(b"")),
+        FakePoster(error=ValueError(f"unknown url type: {FAKE_URL}")),
     ],
 )
 def test_send_failure_exits_one_without_leaking_url(
@@ -154,7 +189,8 @@ def test_cli_without_keychain_item_exits_zero(tmp_path: Path) -> None:
     fake.write_text("#!/bin/sh\nexit 44\n")
     fake.chmod(0o755)
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "oi"],
+        [sys.executable, str(SCRIPT)],
+        input="Título com 'aspas' e $(echo nada)\n",
         capture_output=True,
         text=True,
         env={"PATH": str(tmp_path), "USER": "test"},
