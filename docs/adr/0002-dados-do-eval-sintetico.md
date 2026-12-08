@@ -37,8 +37,9 @@ timbres de teclado equilibrados e cerca de 20 trechos de 30 s.
 7. **Voz substituta:** a faixa de melodia/voz do MIDI tocada com o timbre GM "Voice Oohs".
 8. **Gabarito:** notas do teclado com onset dentro do trecho (até 0,1 s antes do fim). Notas que
    começam antes do trecho ficam fora do áudio e do gabarito; offsets que atravessam o fim são
-   cortados. O estado dos controladores no início do trecho é preservado. A faixa de teclado é
-   renderizada sem pitch bend, para o áudio ficar na altura exata do gabarito.
+   cortados. O estado do canal no início do trecho é preservado (controladores, (N)RPN, pitch
+   bend, reset). A faixa de teclado é renderizada sem pitch bend e sem (N)RPN, para o áudio ficar
+   na altura exata do gabarito.
 9. **Métrica:** F1 de notas do `mir_eval.transcription` (onset ±50 ms, pitch exato, sem offset),
    média por trecho, reportada por cenário e por timbre.
 
@@ -79,6 +80,8 @@ Os hashes do manifesto foram calculados no primeiro download e conferidos por um
     da gravação original.
   - O nível de +6 dB da banda é uma escolha; mudar o nível muda o F1 do cenário B.
   - Sem pitch bend no teclado, leads de synth perdem as curvas de altura do original.
+  - Eventos de controle cuja ordem importa podem andar alguns ticks (~0,5 ms cada) para manter a
+    ordem original no MIDI gravado.
 - **Atribuição:** o Lakh MIDI Dataset exige crédito (CC-BY 4.0): Colin Raffel, *Learning-Based
   Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching*,
   tese de doutorado, Columbia University, 2016.

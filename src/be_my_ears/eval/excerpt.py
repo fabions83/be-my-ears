@@ -6,11 +6,11 @@ Regras do corte (as mesmas para o gabarito e para o áudio):
   antes do trecho ficam de fora do áudio e do gabarito, para não soarem sem onset no gabarito.
   O `END_GUARD` evita notas que começariam a soar no último instante do áudio.
 - O offset de uma nota que atravessa o fim do trecho é cortado no fim do trecho.
-- O estado dos controladores (volume, pedal etc.) e do pitch bend no início do trecho é
-  preservado: o último valor anterior ao trecho vai para o tempo 0. Seleção de RPN e data entry
-  vão em ticks sucessivos, na ordem original; um "reset all controllers" anterior é aplicado.
+- O estado do canal no início do trecho é preservado: controladores (volume, pedal etc.), valor
+  de cada (N)RPN com a seleção atual, pitch bend e o efeito de um "reset all controllers"
+  anterior. Eventos cuja ordem importa vão em ticks sucessivos (~0,5 ms), na ordem original.
 - Notas iguais sobrepostas (mesmo pitch) são cortadas no onset da seguinte, como o MIDI exige.
-- O teclado é renderizado sem pitch bend, para o áudio bater com o pitch do gabarito.
+- O teclado é renderizado sem pitch bend e sem (N)RPN, para o áudio bater com o pitch do gabarito.
 - O gabarito é lido do MIDI do teclado já gravado, para casar ao tick com o que foi renderizado.
 """
 
@@ -29,12 +29,98 @@ MIN_NOTE_SECONDS = 0.01
 MIDI_RESOLUTION = 960  # ticks por semínima a 120 bpm: ~0,5 ms por tick
 TICK_SECONDS = 60.0 / (120.0 * MIDI_RESOLUTION)  # o PrettyMIDI grava a 120 bpm
 
-# Controladores cuja ordem importa: seleção de (N)RPN e data entry. O pretty_midi reordena eventos
-# do mesmo tick pelo número do controlador, então esses vão em ticks sucessivos.
-ORDERED_CONTROLLERS = frozenset({6, 38, 98, 99, 100, 101})
+# Seleção de (N)RPN, data entry e incremento/decremento: a ordem entre eles importa.
+DATA_ENTRY = frozenset({6, 38})
+RPN_SELECT = {101: ("rpn", 0), 100: ("rpn", 1), 99: ("nrpn", 0), 98: ("nrpn", 1)}
+PARAMETER_CONTROLLERS = frozenset({6, 38, 96, 97, 98, 99, 100, 101})
 RESET_ALL_CONTROLLERS = 121
-# O que o "reset all controllers" zera (GM RP-015). Volume, pan e efeitos ficam.
-RESET_BY_121 = frozenset({1, 11, 64, 65, 66, 67, 98, 99, 100, 101})
+# O que o "reset all controllers" zera (GM RP-015). Volume, pan e efeitos ficam; os valores
+# dos (N)RPNs também, só a seleção volta a nula. O pitch bend volta ao centro.
+RESET_BY_121 = frozenset({1, 11, 64, 65, 66, 67})
+# Controladores que vão em ticks sucessivos: o pretty_midi reordena eventos do mesmo tick pelo
+# número do controlador, o que poria o data entry antes da seleção ou o reset depois do resto.
+ORDERED_CONTROLLERS = PARAMETER_CONTROLLERS | {RESET_ALL_CONTROLLERS}
+NULL = 127
+
+
+Param = tuple[str, int, int]  # ("rpn" | "nrpn", MSB, LSB)
+
+
+def _select(param: Param) -> list[tuple[int, int]]:
+    kind, msb, lsb = param
+    return [(101, msb), (100, lsb)] if kind == "rpn" else [(99, msb), (98, lsb)]
+
+
+def _controllers(
+    source: pretty_midi.Instrument, start: float, end: float, *, exact_pitch: bool
+) -> tuple[list[pretty_midi.ControlChange], float | None]:
+    """Controladores do trecho e o tempo do último reset (CC 121) antes dele.
+
+    Antes do trecho, simula o estado do canal: valor de cada controlador comum, valor de cada
+    (N)RPN e a seleção atual. Esse estado vira eventos no início do trecho. Com `exact_pitch`,
+    nenhum (N)RPN passa (afinação e faixa de pitch bend mudariam a altura das notas).
+    """
+    plain: dict[int, int] = {}
+    params: dict[Param, dict[int, int]] = {}
+    selection = {"rpn": [NULL, NULL], "nrpn": [NULL, NULL]}
+    active: str | None = None
+    last_reset: float | None = None
+    inside: list[tuple[float, int, int]] = []
+
+    for cc in sorted(source.control_changes, key=lambda c: c.time):
+        if exact_pitch and cc.number in PARAMETER_CONTROLLERS:
+            continue
+        if cc.time > start:
+            if cc.time < end:
+                inside.append((cc.time - start, cc.number, cc.value))
+            continue
+        if cc.number == RESET_ALL_CONTROLLERS:
+            for number in RESET_BY_121:
+                plain.pop(number, None)
+            selection = {"rpn": [NULL, NULL], "nrpn": [NULL, NULL]}
+            active = None
+            last_reset = cc.time
+        elif cc.number in RPN_SELECT:
+            kind, half = RPN_SELECT[cc.number]
+            selection[kind][half] = cc.value
+            active = kind
+        elif cc.number in DATA_ENTRY:
+            if active is None or selection[active] == [NULL, NULL]:
+                continue  # sem parâmetro selecionado, o data entry não tem efeito
+            param: Param = (active, selection[active][0], selection[active][1])
+            values = params.pop(param, {})
+            values[cc.number] = cc.value
+            params[param] = values  # reinsere: ordem da última escrita
+        elif cc.number not in PARAMETER_CONTROLLERS:
+            plain.pop(cc.number, None)
+            plain[cc.number] = cc.value
+
+    events = [pretty_midi.ControlChange(n, v, 0.0) for n, v in plain.items()]
+    ordered: list[tuple[int, int]] = []
+    for param, values in params.items():
+        ordered += _select(param)
+        ordered += [(n, values[n]) for n in (6, 38) if n in values]
+    if params or active is not None:
+        current: Param = (
+            (active, selection[active][0], selection[active][1])
+            if active is not None
+            else ("rpn", NULL, NULL)
+        )
+        ordered += _select(current)
+    events += [
+        pretty_midi.ControlChange(n, v, i * TICK_SECONDS) for i, (n, v) in enumerate(ordered)
+    ]
+
+    # Dentro do trecho: um grupo de eventos no mesmo instante que tenha um controlador sensível
+    # vai inteiro em ticks sucessivos, na ordem original, sempre depois dos restaurados.
+    sensitive_times = {t for t, n, _ in inside if n in ORDERED_CONTROLLERS}
+    next_free = len(ordered) * TICK_SECONDS
+    for time, number, value in inside:
+        if time in sensitive_times or time < next_free:
+            time = max(time, next_free)
+            next_free = time + TICK_SECONDS
+        events.append(pretty_midi.ControlChange(number, value, time))
+    return events, last_reset
 
 
 def cut_instrument(
@@ -44,11 +130,12 @@ def cut_instrument(
     *,
     program: int | None = None,
     name: str | None = None,
-    pitch_bends: bool = True,
+    exact_pitch: bool = False,
 ) -> pretty_midi.Instrument:
     """Copia uma faixa recortada na janela `[start, start + duration)`, com tempo zerado.
 
-    Com `pitch_bends=False`, descarta o pitch bend: o áudio fica na altura exata das notas.
+    Com `exact_pitch=True`, descarta pitch bend e (N)RPN (afinação, faixa de bend): o áudio
+    fica na altura exata das notas.
     """
     end = start + duration
     last_onset = end - END_GUARD
@@ -79,32 +166,9 @@ def cut_instrument(
         )
     out.notes.sort(key=lambda n: (n.start, n.pitch))
 
-    last_cc: dict[int, pretty_midi.ControlChange] = {}
-    for cc in sorted(source.control_changes, key=lambda c: c.time):
-        if cc.time <= start:
-            if cc.number == RESET_ALL_CONTROLLERS:
-                for number in RESET_BY_121:
-                    last_cc.pop(number, None)
-                continue
-            last_cc.pop(cc.number, None)  # mantém a ordem da última ocorrência
-            last_cc[cc.number] = cc
-        elif cc.time < end:
-            out.control_changes.append(
-                pretty_midi.ControlChange(cc.number, cc.value, cc.time - start)
-            )
-    restored = [
-        pretty_midi.ControlChange(c.number, c.value, 0.0)
-        for c in last_cc.values()
-        if c.number not in ORDERED_CONTROLLERS
-    ]
-    ordered = [c for c in last_cc.values() if c.number in ORDERED_CONTROLLERS]
-    restored += [
-        pretty_midi.ControlChange(c.number, c.value, i * TICK_SECONDS)
-        for i, c in enumerate(ordered)
-    ]
-    out.control_changes[:0] = restored
+    out.control_changes, last_reset = _controllers(source, start, end, exact_pitch=exact_pitch)
 
-    if not pitch_bends:
+    if exact_pitch:
         return out
     last_bend: pretty_midi.PitchBend | None = None
     for bend in sorted(source.pitch_bends, key=lambda b: b.time):
@@ -112,7 +176,7 @@ def cut_instrument(
             last_bend = bend
         elif bend.time < end:
             out.pitch_bends.append(pretty_midi.PitchBend(bend.pitch, bend.time - start))
-    if last_bend is not None:
+    if last_bend is not None and (last_reset is None or last_bend.time > last_reset):
         out.pitch_bends.insert(0, pretty_midi.PitchBend(last_bend.pitch, 0.0))
     return out
 
@@ -142,9 +206,9 @@ def build_excerpt_midis(
         raise ValueError("a faixa de teclado não pode ser de bateria")
 
     keys = pretty_midi.PrettyMIDI(resolution=MIDI_RESOLUTION)
-    # Sem pitch bend no teclado: o gabarito tem só o pitch da nota, e o áudio precisa bater com ele.
+    # Teclado na altura exata: o gabarito tem só o pitch da nota, e o áudio precisa bater com ele.
     keys.instruments.append(
-        cut_instrument(tracks[keyboard_track], start, duration, pitch_bends=False)
+        cut_instrument(tracks[keyboard_track], start, duration, exact_pitch=True)
     )
 
     band = pretty_midi.PrettyMIDI(resolution=MIDI_RESOLUTION)

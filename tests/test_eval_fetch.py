@@ -139,3 +139,10 @@ def test_deb_data_tar_xz(tmp_path: Path) -> None:
         stream, {"./usr/share/sounds/sf2/X.sf2": (dest, sha(sf2))}, compression=compression
     )
     assert dest.read_bytes() == sf2
+
+
+def test_deb_with_bad_ar_header(tmp_path: Path) -> None:
+    deb = tmp_path / "x.deb"
+    deb.write_bytes(b"!<arch>\n" + b"data.tar.xz/    " + b"x" * 32 + b"tamanho!!!" + b"`\n")
+    with pytest.raises(fetch.FetchError, match="cabeçalho"):
+        fetch.deb_data_tar(deb)

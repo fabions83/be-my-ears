@@ -149,8 +149,11 @@ def _ar_members(blob: bytes) -> Iterator[tuple[str, bytes]]:
     pos = 8
     while pos + 60 <= len(blob):
         header = blob[pos : pos + 60]
-        name = header[:16].decode("ascii").strip().rstrip("/")
-        size = int(header[48:58].decode("ascii").strip())
+        try:
+            name = header[:16].decode("ascii").strip().rstrip("/")
+            size = int(header[48:58].decode("ascii").strip())
+        except ValueError as exc:  # UnicodeDecodeError também é ValueError
+            raise FetchError(f"cabeçalho ar inválido na posição {pos}") from exc
         start = pos + 60
         yield name, blob[start : start + size]
         pos = start + size + (size % 2)

@@ -38,8 +38,10 @@ def fluidsynth_binary() -> str:
 
 def fluidsynth_version() -> str:
     result = subprocess.run(
-        [fluidsynth_binary(), "--version"], capture_output=True, text=True, check=True
+        [fluidsynth_binary(), "--version"], capture_output=True, text=True, check=False
     )
+    if result.returncode != 0:
+        raise RenderError(f"fluidsynth --version falhou: {result.stderr.strip()}")
     first = result.stdout.strip().splitlines()[0] if result.stdout.strip() else "desconhecida"
     return first.removeprefix("FluidSynth runtime version ").strip()
 

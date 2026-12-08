@@ -77,31 +77,81 @@ def cut_keys(song: pretty_midi.PrettyMIDI) -> pretty_midi.PrettyMIDI:
     return keys
 
 
-def test_restored_controllers_keep_original_order_after_write(tmp_path: Path) -> None:
+def cut_band_track(song: pretty_midi.PrettyMIDI, track: int = BASS) -> pretty_midi.Instrument:
+    _, band = build_excerpt_midis(
+        song,
+        keyboard_track=KEYS,
+        voice_track=VOICE,
+        band_tracks=(DRUMS, BASS, GUITAR),
+        start=START,
+        duration=DURATION,
+    )
+    return band.instruments[(DRUMS, BASS, GUITAR).index(track)]
+
+
+def ccs_after_write(track: pretty_midi.Instrument, tmp_path: Path) -> list[tuple[int, int]]:
+    midi = pretty_midi.PrettyMIDI(resolution=960)
+    midi.instruments.append(track)
+    reloaded = write_and_reload(midi, tmp_path / "t.mid")
+    events = sorted(reloaded.instruments[0].control_changes, key=lambda c: c.time)
+    return [(c.number, c.value) for c in events]
+
+
+def test_rpn_state_is_replayed_in_order_and_nulled(tmp_path: Path) -> None:
     song = synthetic_song(1)
-    song.instruments[KEYS].control_changes = [
+    song.instruments[BASS].control_changes = [
         pretty_midi.ControlChange(7, 90, 0.05),
         pretty_midi.ControlChange(101, 0, 0.1),
-        pretty_midi.ControlChange(100, 0, 0.2),
-        pretty_midi.ControlChange(6, 12, 0.3),
-        pretty_midi.ControlChange(38, 0, 0.4),
+        pretty_midi.ControlChange(100, 0, 0.1),
+        pretty_midi.ControlChange(6, 12, 0.1),
+        pretty_midi.ControlChange(38, 0, 0.1),
+        pretty_midi.ControlChange(101, 127, 0.2),
+        pretty_midi.ControlChange(100, 127, 0.2),
     ]
-    reloaded = write_and_reload(cut_keys(song), tmp_path / "keys.mid")
-    ccs = sorted(reloaded.instruments[0].control_changes, key=lambda c: c.time)
-    assert [c.number for c in ccs if c.number != 7] == [101, 100, 6, 38]
-    assert all(c.time < 0.01 for c in ccs)
+    ccs = ccs_after_write(cut_band_track(song), tmp_path)
+    assert (7, 90) in ccs
+    rpn = [c for c in ccs if c[0] != 7]
+    assert rpn == [(101, 0), (100, 0), (6, 12), (38, 0), (101, 127), (100, 127)]
+
+
+def test_rpn_sequence_inside_window_keeps_order(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    t = START + 1.0
+    song.instruments[BASS].control_changes = [
+        pretty_midi.ControlChange(121, 0, t),
+        pretty_midi.ControlChange(64, 127, t),
+        pretty_midi.ControlChange(101, 0, t),
+        pretty_midi.ControlChange(100, 0, t),
+        pretty_midi.ControlChange(6, 7, t),
+    ]
+    ccs = ccs_after_write(cut_band_track(song), tmp_path)
+    assert [c[0] for c in ccs] == [121, 64, 101, 100, 6]
 
 
 def test_reset_all_controllers_before_window_is_applied() -> None:
     song = synthetic_song(1)
-    song.instruments[KEYS].control_changes = [
+    song.instruments[BASS].control_changes = [
         pretty_midi.ControlChange(7, 90, 0.1),
         pretty_midi.ControlChange(64, 127, 0.2),
         pretty_midi.ControlChange(121, 0, 0.3),
         pretty_midi.ControlChange(11, 50, 0.4),
     ]
+    song.instruments[BASS].pitch_bends = [pretty_midi.PitchBend(4096, 0.25)]
+    track = cut_band_track(song)
+    assert {(c.number, c.value) for c in track.control_changes} == {(7, 90), (11, 50)}
+    assert track.pitch_bends == []  # o reset recentraliza o bend
+
+
+def test_keyboard_drops_rpn_tuning() -> None:
+    song = synthetic_song(1)
+    song.instruments[KEYS].control_changes = [
+        pretty_midi.ControlChange(101, 0, 0.1),
+        pretty_midi.ControlChange(100, 2, 0.1),
+        pretty_midi.ControlChange(6, 65, 0.1),  # coarse tune +1 semitom
+        pretty_midi.ControlChange(7, 100, 0.1),
+    ]
     ccs = {(c.number, c.value) for c in cut_keys(song).instruments[0].control_changes}
-    assert ccs == {(7, 90), (11, 50)}
+    assert ccs == {(7, 100)}
 
 
 def test_overlapping_same_pitch_notes_match_after_write(tmp_path: Path) -> None:

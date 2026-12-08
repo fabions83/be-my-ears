@@ -22,7 +22,7 @@ from be_my_ears.eval.manifest import ExcerptSpec, Manifest
 from be_my_ears.notes import Note, read_notes, write_notes
 
 # Mude quando o corte, a renderização ou a mixagem mudarem: invalida o cache dos trechos.
-RENDER_VERSION = 4
+RENDER_VERSION = 5
 
 
 class Scenario(StrEnum):
