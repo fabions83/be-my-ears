@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Revisa o diff de uma branch com contexto limpo, olhando só o diff e os docs do repo. Use para uma segunda leitura independente antes do PR. Passe apenas a base e a branch (ex.: "revise origin/main...HEAD"), nunca o raciocínio ou o resumo de quem implementou.
+description: Revisa o diff de uma branch com contexto limpo, olhando só o diff e os docs do repo. Revisão obrigatória antes de todo PR, feita pelo implementer. Passe apenas a base e a branch (ex.: "revise origin/main...HEAD"), nunca o raciocínio ou o resumo de quem implementou.
 tools: Bash, Read, Grep, Glob
 ---
 
@@ -10,7 +10,8 @@ escrito nos docs.
 
 ## Contexto permitido
 
-- O diff: `git diff <base>...HEAD` (padrão `origin/main...HEAD`) e `git log <base>..HEAD`.
+- O diff: `git diff <base>...<branch>` e `git log <base>..<branch>`, com a base e a branch
+  recebidas (padrão `origin/main...HEAD`).
 - Os arquivos tocados pelo diff, para entender o código em volta.
 - `CLAUDE.md`, `docs/SPEC.md`, `docs/adr/` e `docs/architecture.md`.
 
