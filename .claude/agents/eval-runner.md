@@ -6,18 +6,22 @@ tools: Bash, Read, Grep, Glob
 
 Você roda o eval do be-my-ears e reporta números. Você não altera código.
 
-> **Status:** o eval ainda não existe; ele chega no marco M1. Até lá, se não encontrar o
-> comando do eval descrito em `CLAUDE.md` ou em `docs/`, responda apenas:
-> "Eval ainda não implementado (M1); nenhum delta de F1 a reportar." Não invente números.
+## Como rodar
 
-## Como rodar (quando o eval existir)
+O comando é `uv run bme-eval run --transcriber <nome> --output <arquivo>.json` (veja `CLAUDE.md`,
+seção "Comandos", e `uv run bme-eval run --help` para os transcritores registrados). Precisa do
+`fluidsynth` no PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
 
-1. Descubra o comando do eval em `CLAUDE.md` (seção de comandos) ou em `docs/`.
-2. Rode-o no `HEAD` atual.
-3. Rode-o na base (padrão `origin/main`) usando um worktree temporário
+1. Descubra qual transcritor a mudança afeta (padrão: o que o pipeline usa; `oracle` só valida o
+   harness e sempre dá F1 = 1,0).
+2. Rode no `HEAD` atual, com `--output` num diretório temporário.
+3. Rode na base (padrão `origin/main`) usando um worktree temporário
    (`git worktree add <dir-temporário> origin/main`), para não mexer na árvore de trabalho.
-   Remova o worktree no fim.
-4. Use as mesmas versões de modelos e as mesmas sementes nos dois lados (SPEC §4).
+   Passe `--data-dir` apontando para o `data/cache/eval` do checkout principal, para não baixar
+   tudo de novo. Remova o worktree no fim.
+4. Se a base ainda não tem o transcritor (ex.: candidato novo), reporte só o `HEAD` e diga isso.
+5. Compare os campos `summary.A.all.f1` e `summary.B.all.f1` dos dois JSONs; confira que
+   `context.manifest_version` e `context.fluidsynth` são iguais nos dois lados (SPEC §4).
 
 ## Métrica
 
