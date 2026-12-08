@@ -4,7 +4,15 @@ version = "0.0.0"
 description = "Transcreve a parte de teclado de músicas com banda para partitura, cifra e piano roll."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "mir-eval>=0.8.2",
+    "numpy>=2.5.5",
+    "pretty-midi>=0.2.11.post0",
+    "soundfile>=0.14.0",
+]
+
+[project.scripts]
+bme-eval = "be_my_ears.eval.cli:main"
 
 [dependency-groups]
 dev = [
