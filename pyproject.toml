@@ -20,18 +20,19 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-include = [".claude/hooks/*.py"]
+extend-include = [".claude/hooks/*.py", "scripts/*.py"]
 
 [tool.ruff.per-file-target-version]
-# Hooks rodam com o python3 do sistema (3.9+).
+# Hooks e scripts rodam com o python3 do sistema (3.9+).
 ".claude/hooks/*.py" = "py39"
+"scripts/*.py" = "py39"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests", ".claude/hooks"]
-strict = ["src/be_my_ears", ".claude/hooks"]
+include = ["src", "tests", ".claude/hooks", "scripts"]
+strict = ["src/be_my_ears", ".claude/hooks", "scripts"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
