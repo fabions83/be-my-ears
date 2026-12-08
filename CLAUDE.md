@@ -35,7 +35,9 @@ issue e as restrições que o humano deu, sem plano próprio, e no fim relata o 
 resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta, sem consultar o
 humano a cada passo; fala com ele só pelo `#bme-dev`, nos momentos da seção "Avisos no Slack".
 Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a pergunta; a
-sessão principal a repassa ao humano e chama o `implementer` de novo com a resposta.
+sessão principal a repassa ao humano e chama o `implementer` de novo com a resposta, a branch,
+o SHA do último commit dele e a rodada de revisão em que parou. Commits até esse SHA contam
+como conhecidos.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não

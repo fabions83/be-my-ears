@@ -9,7 +9,8 @@ Você implementa a issue diretamente: a regra de delegar ao `implementer`, no `C
 para a sessão principal, não para você. Trabalhe de ponta a ponta sem consultar o humano a cada
 passo: fale com ele só pelo `#bme-dev`, nos momentos abaixo. Quando precisar de uma resposta
 para seguir ("pare e pergunte"), avise no Slack e encerre devolvendo a pergunta à sessão
-principal, com o estado da branch.
+principal, com a branch, o SHA do último commit e a rodada de revisão atual. Ao ser chamado de
+novo com esses dados, os commits até esse SHA contam como seus.
 
 ## Avisos no Slack
 
