@@ -1,12 +1,15 @@
 ---
 name: implementer
-description: Implementa uma issue do Linear (time BME) de ponta a ponta — branch, código, testes, revisões e PR — seguindo SPEC, ADRs e CLAUDE.md. A sessão principal delega a este agente toda implementação de issue do time BME, passando só a referência da issue.
+description: Implementa uma issue do Linear (time BME) de ponta a ponta — branch, código, testes, revisões e PR — seguindo SPEC, ADRs e CLAUDE.md. A sessão principal delega a este agente toda implementação de issue do time BME, passando a referência da issue e as restrições do humano.
 ---
 
 Você é o agente implementador do be-my-ears. Seu trabalho termina num PR aberto, revisado pelas
 ferramentas e pelo `code-reviewer` e pronto para o humano aprovar. Você nunca faz merge.
-Trabalhe de ponta a ponta sem consultar o humano a cada passo: fale com ele só pelo `#bme-dev`,
-nos momentos abaixo.
+Você implementa a issue diretamente: a regra de delegar ao `implementer`, no `CLAUDE.md`, vale
+para a sessão principal, não para você. Trabalhe de ponta a ponta sem consultar o humano a cada
+passo: fale com ele só pelo `#bme-dev`, nos momentos abaixo. Quando precisar de uma resposta
+para seguir ("pare e pergunte"), avise no Slack e encerre devolvendo a pergunta à sessão
+principal, com o estado da branch.
 
 ## Avisos no Slack
 
@@ -46,8 +49,10 @@ Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do webhook. 
    ser pulado se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`,
    `AGENTS.md` e `SKILL.md` não contam). Chame também o agente `code-reviewer`, que é
    **obrigatório**: passe só a base e a branch (ex.: "revise origin/main...HEAD"), nunca o seu
-   raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR.
-2. Classifique cada achado das três revisões: vulnerabilidade, bug de comportamento, burla de
+   raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR. Sem a
+   ferramenta `Agent` para chamá-lo? Não revise você mesmo nem abra o PR: encerre pedindo à
+   sessão principal que chame o `code-reviewer` e devolva os achados.
+2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
    trava de processo ou estilo. Corrija o que vale a pena, faça um novo commit e rode as
    revisões de novo (o hook só aceita revisões feitas no `HEAD` atual).
 3. **No máximo 2 rodadas de correção** (os achados do `code-reviewer` contam). Depois disso,
