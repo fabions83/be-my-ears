@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import importlib.metadata
 import json
 import shutil
 import warnings
@@ -21,7 +22,7 @@ from be_my_ears.eval.manifest import ExcerptSpec, Manifest
 from be_my_ears.notes import Note, read_notes, write_notes
 
 # Mude quando o corte, a renderização ou a mixagem mudarem: invalida o cache dos trechos.
-RENDER_VERSION = 3
+RENDER_VERSION = 4
 
 
 class Scenario(StrEnum):
@@ -55,9 +56,13 @@ def build_excerpt(
         start=spec.start,
         duration=duration,
     )
+    written = len(notes_of(keys))
     keys = write_and_reload(keys, out_dir / "keys.mid")
     write_and_reload(band, out_dir / "band.mid")
     reference = notes_of(keys)
+    if len(reference) != written:
+        # O MIDI renderizado teria notas fora do gabarito (ou o contrário).
+        raise ValueError(f"{spec.id}: {written} notas gravadas, {len(reference)} relidas")
     write_notes(out_dir / "reference.json", reference)
 
     keys_audio = render.render_midi(out_dir / "keys.mid", soundfont, duration)
@@ -82,6 +87,7 @@ def _cache_key(spec: ExcerptSpec, manifest: Manifest, fluidsynth: str) -> str:
         "excerpt_seconds": manifest.excerpt_seconds,
         "soundfont": manifest.soundfont.member_sha256,
         "fluidsynth": fluidsynth,
+        "pretty_midi": importlib.metadata.version("pretty_midi"),
         "spec": dataclasses.asdict(spec),
     }
     blob = json.dumps(payload, sort_keys=True).encode()

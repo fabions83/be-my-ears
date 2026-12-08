@@ -112,7 +112,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--data-dir",
         type=Path,
         default=DEFAULT_DATA_DIR,
-        help=f"onde ficam downloads e trechos gerados (padrão: {DEFAULT_DATA_DIR})",
+        help=f"onde ficam downloads e trechos (padrão: {DEFAULT_DATA_DIR}, relativo ao diretório "
+        "atual; rode da raiz do repo)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,8 @@ class Note:
             raise ValueError(f"pitch fora de 0-127: {self.pitch}")
         if not 1 <= self.velocity <= 127:
             raise ValueError(f"velocity fora de 1-127: {self.velocity}")
+        if not (math.isfinite(self.onset) and math.isfinite(self.offset)):
+            raise ValueError(f"tempo não finito: {self.onset}, {self.offset}")
         if self.onset < 0:
             raise ValueError(f"onset negativo: {self.onset}")
         if self.offset <= self.onset:

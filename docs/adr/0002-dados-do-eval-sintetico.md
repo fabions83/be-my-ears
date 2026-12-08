@@ -42,6 +42,18 @@ timbres de teclado equilibrados e cerca de 20 trechos de 30 s.
 9. **Métrica:** F1 de notas do `mir_eval.transcription` (onset ±50 ms, pitch exato, sem offset),
    média por trecho, reportada por cenário e por timbre.
 
+### Verificação das fontes (2026-12-07)
+
+Os hashes do manifesto foram calculados no primeiro download e conferidos por um segundo caminho:
+
+- **Soundfont:** o SHA-256 do `.deb` é o mesmo do índice `Packages` do Debian (bookworm e trixie),
+  e o hash desse índice bate com o `InRelease` da distribuição. A assinatura GPG do `InRelease`
+  não foi conferida (sem `gpgv` na máquina); a cadeia é toda por https.
+- **MIDIs:** o MD5 de cada um dos 21 MIDIs consta do índice oficial `md5_to_paths.json` do Lakh,
+  baixado por https de `colinraffel.com`, com nomes originais da mesma música. O pacote
+  `clean_midi` em si vem por http, sem checksum publicado; o que garante cada MIDI é o hash
+  individual.
+
 ## Alternativas consideradas
 
 - **Slakh2100** (áudio já renderizado a partir do Lakh). Rejeitada por ora (decisão do
@@ -73,5 +85,7 @@ timbres de teclado equilibrados e cerca de 20 trechos de 30 s.
 - Mudanças no corte, na renderização ou na mixagem aumentam `RENDER_VERSION` (invalida o cache);
   mudanças na lista de trechos aumentam a `version` do manifesto e exigem novo baseline.
 - O F1 depende da versão do FluidSynth instalada; ela vai junto em cada resultado.
+- O `clean_midi` tem um único espelho (servidor da Columbia). Se ele sair do ar, o eval não roda
+  em máquinas sem cache até acharmos outro espelho com o mesmo SHA-256.
 - A M1b pluga os candidatos na interface `Transcriber` (`be_my_ears.transcription`) e no
   registro `TRANSCRIBERS` da CLI.

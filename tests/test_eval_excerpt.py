@@ -65,14 +65,7 @@ def test_keyboard_has_no_pitch_bend_but_band_keeps_it() -> None:
     assert [(b.pitch, b.time) for b in band.instruments[-1].pitch_bends] == [(2048, 0.0)]
 
 
-def test_restored_controllers_keep_original_order() -> None:
-    song = synthetic_song(1)
-    track = song.instruments[KEYS]
-    track.control_changes = [
-        pretty_midi.ControlChange(101, 0, 0.1),
-        pretty_midi.ControlChange(100, 0, 0.2),
-        pretty_midi.ControlChange(6, 12, 0.3),
-    ]
+def cut_keys(song: pretty_midi.PrettyMIDI) -> pretty_midi.PrettyMIDI:
     keys, _ = build_excerpt_midis(
         song,
         keyboard_track=KEYS,
@@ -81,7 +74,47 @@ def test_restored_controllers_keep_original_order() -> None:
         start=START,
         duration=DURATION,
     )
-    assert [c.number for c in keys.instruments[0].control_changes] == [101, 100, 6]
+    return keys
+
+
+def test_restored_controllers_keep_original_order_after_write(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    song.instruments[KEYS].control_changes = [
+        pretty_midi.ControlChange(7, 90, 0.05),
+        pretty_midi.ControlChange(101, 0, 0.1),
+        pretty_midi.ControlChange(100, 0, 0.2),
+        pretty_midi.ControlChange(6, 12, 0.3),
+        pretty_midi.ControlChange(38, 0, 0.4),
+    ]
+    reloaded = write_and_reload(cut_keys(song), tmp_path / "keys.mid")
+    ccs = sorted(reloaded.instruments[0].control_changes, key=lambda c: c.time)
+    assert [c.number for c in ccs if c.number != 7] == [101, 100, 6, 38]
+    assert all(c.time < 0.01 for c in ccs)
+
+
+def test_reset_all_controllers_before_window_is_applied() -> None:
+    song = synthetic_song(1)
+    song.instruments[KEYS].control_changes = [
+        pretty_midi.ControlChange(7, 90, 0.1),
+        pretty_midi.ControlChange(64, 127, 0.2),
+        pretty_midi.ControlChange(121, 0, 0.3),
+        pretty_midi.ControlChange(11, 50, 0.4),
+    ]
+    ccs = {(c.number, c.value) for c in cut_keys(song).instruments[0].control_changes}
+    assert ccs == {(7, 90), (11, 50)}
+
+
+def test_overlapping_same_pitch_notes_match_after_write(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    track = song.instruments[KEYS]
+    track.notes.append(pretty_midi.Note(90, 90, 2.5, 3.5))
+    track.notes.append(pretty_midi.Note(90, 90, 3.0, 3.2))  # dentro da anterior
+    track.notes.append(pretty_midi.Note(90, 90, 3.0, 3.1))  # duplicada no mesmo onset
+    keys = cut_keys(song)
+    before = notes_of(keys)
+    after = notes_of(write_and_reload(keys, tmp_path / "keys.mid"))
+    assert len(after) == len(before)
+    assert [n.onset for n in before if n.pitch == 90] == pytest.approx([0.5, 1.0])
 
 
 def test_reference_survives_midi_roundtrip(tmp_path: Path) -> None:

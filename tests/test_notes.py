@@ -14,7 +14,13 @@ def test_roundtrip_json(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "args",
-    [(0.0, 1.0, 128, 100), (0.0, 1.0, 60, 0), (-0.1, 1.0, 60, 100), (1.0, 1.0, 60, 100)],
+    [
+        (0.0, 1.0, 128, 100),
+        (0.0, 1.0, 60, 0),
+        (-0.1, 1.0, 60, 100),
+        (1.0, 1.0, 60, 100),
+        (float("nan"), 1.0, 60, 100),
+    ],
 )
 def test_invalid_note(args: tuple[float, float, int, int]) -> None:
     with pytest.raises(ValueError):
