@@ -49,3 +49,10 @@ data/cache/
 
 # Sistema
 .DS_Store
+
+# Dados do eval (baixados ou gerados por `bme-eval`; ficam em data/cache/eval/)
+*.mid
+*.midi
+*.sf2
+*.sf3
+*.deb

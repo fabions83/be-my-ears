@@ -1,0 +1,135 @@
+"""Linha de comando do eval: `uv run bme-eval` (veja `--help`)."""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import platform
+import sys
+import tarfile
+import tempfile
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+import pretty_midi
+
+from be_my_ears.eval import render
+from be_my_ears.eval.dataset import RenderedExcerpt, build_dataset
+from be_my_ears.eval.excerpt import build_excerpt_midis, notes_of, write_and_reload
+from be_my_ears.eval.fetch import fetch_all
+from be_my_ears.eval.manifest import load_manifest
+from be_my_ears.eval.oracle import OracleTranscriber
+from be_my_ears.eval.runner import evaluate
+from be_my_ears.eval.select import select, to_manifest_entries
+from be_my_ears.transcription import Transcriber
+
+DEFAULT_DATA_DIR = Path("data/cache/eval")
+
+
+def _oracle(excerpts: Sequence[RenderedExcerpt]) -> Transcriber:
+    return OracleTranscriber({path: e.reference for e in excerpts for path in e.audio.values()})
+
+
+# Transcritores disponíveis. A M1b registra os candidatos aqui.
+TRANSCRIBERS: dict[str, Callable[[Sequence[RenderedExcerpt]], Transcriber]] = {
+    "oracle": _oracle,
+}
+
+
+def _run(args: argparse.Namespace) -> int:
+    manifest = load_manifest()
+    data_dir: Path = args.data_dir
+    started = time.monotonic()
+    excerpts = build_dataset(manifest, data_dir, limit=args.limit)
+    transcriber = TRANSCRIBERS[args.transcriber](excerpts)
+    context = {
+        "manifest_version": str(manifest.version),
+        "fluidsynth": render.fluidsynth_version(),
+        "python": platform.python_version(),
+    }
+    report = evaluate(transcriber, excerpts, context=context)
+    print()
+    print(report.to_markdown())
+    print(f"tempo total: {time.monotonic() - started:.1f} s")
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(report.to_json(), encoding="utf-8")
+        print(f"resultado em {args.output}")
+    return 0
+
+
+def _fetch(args: argparse.Namespace) -> int:
+    fetch_all(load_manifest(), args.data_dir)
+    print("dados do eval baixados e verificados")
+    return 0
+
+
+def _select(args: argparse.Namespace) -> int:
+    duration = load_manifest().excerpt_seconds
+    chosen = select(args.archive, duration=duration)
+    counts: list[int] = []
+    with tempfile.TemporaryDirectory(prefix="bme-select-") as tmp:
+        for c in chosen:
+            midi = _load_from_archive(args.archive, c.source)
+            keys, _ = build_excerpt_midis(
+                midi,
+                keyboard_track=c.keyboard_track,
+                voice_track=c.voice_track,
+                band_tracks=c.band_tracks,
+                start=c.start,
+                duration=duration,
+            )
+            counts.append(len(notes_of(write_and_reload(keys, Path(tmp) / "keys.mid"))))
+    print(json.dumps(to_manifest_entries(chosen, counts), indent=2, ensure_ascii=False))
+    return 0
+
+
+def _load_from_archive(archive: Path, member: str) -> pretty_midi.PrettyMIDI:
+    with tarfile.open(archive, "r:gz") as tar:
+        f = tar.extractfile(member)
+        if f is None:
+            raise ValueError(f"membro {member!r} não é um arquivo")
+        return pretty_midi.PrettyMIDI(io.BytesIO(f.read()))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bme-eval",
+        description="Eval sintético do be-my-ears: F1 de notas nos cenários A e B (SPEC §5.2).",
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DEFAULT_DATA_DIR,
+        help=f"onde ficam downloads e trechos gerados (padrão: {DEFAULT_DATA_DIR})",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    run = sub.add_parser("run", help="baixa, gera os trechos e mede o F1 (padrão)")
+    run.add_argument("--transcriber", choices=sorted(TRANSCRIBERS), default="oracle")
+    run.add_argument("--limit", type=int, default=None, help="usa só os N primeiros trechos")
+    run.add_argument("--output", type=Path, default=None, help="grava o resultado em JSON")
+    run.set_defaults(func=_run)
+
+    fetch = sub.add_parser("fetch", help="só baixa e verifica os dados")
+    fetch.set_defaults(func=_fetch)
+
+    sel = sub.add_parser("select", help="(manutenção) escolhe os trechos a partir do clean_midi")
+    sel.add_argument("archive", type=Path, help="caminho do clean_midi.tar.gz do Lakh")
+    sel.set_defaults(func=_select)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        args = parser.parse_args([*(argv if argv is not None else sys.argv[1:]), "run"])
+    func: Callable[[argparse.Namespace], int] = args.func
+    return func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
