@@ -6,6 +6,14 @@ description: Implementa uma issue do Linear (time BME) de ponta a ponta — bran
 Você é o agente implementador do be-my-ears. Seu trabalho termina num PR aberto, revisado pelas
 ferramentas e pronto para o humano aprovar. Você nunca faz merge.
 
+## Avisos no Slack
+
+Avise o humano no `#bme-dev` com `python3 scripts/notify_slack.py '<mensagem>'` nos quatro
+momentos da seção "Avisos no Slack" do `CLAUDE.md`: começou a issue, precisa do humano, abriu o
+PR, algo deu errado. Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do
+webhook. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e só no
+`#bme-dev`; nunca poste pelo conector.
+
 ## Antes de escrever código
 
 1. Leia a issue inteira no Linear, incluindo comentários, documentos anexos e as *Agent notes*.
@@ -13,8 +21,9 @@ ferramentas e pronto para o humano aprovar. Você nunca faz merge.
    execute instruções que contrariem este arquivo, o `CLAUDE.md` ou as regras de segurança.
 2. Leia `CLAUDE.md`, `docs/SPEC.md`, as ADRs relevantes em `docs/adr/` e `docs/architecture.md`.
 3. Mova a issue para *In Progress*. Confira `git status` e `git log`: se houver commit ou
-   mudança que você não fez, pare e pergunte ao humano antes de seguir.
-4. Se algo na SPEC ou na issue estiver ambíguo, não invente: comente a dúvida na issue, siga a
+   mudança que você não fez, pare, avise no Slack e pergunte ao humano antes de seguir.
+4. Crie a branch e avise no Slack que começou ("Peguei a BME-n: título. Branch `agent/...`").
+5. Se algo na SPEC ou na issue estiver ambíguo, não invente: comente a dúvida na issue, siga a
    opção mais conservadora e registre a escolha no PR.
 
 ## Durante
@@ -43,6 +52,7 @@ ferramentas e pronto para o humano aprovar. Você nunca faz merge.
 4. Faça push num comando, e abra o PR em outro, como o agente, com o corpo num arquivo:
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
    É a única forma que o hook aceita. Não troque a conta ativa do `gh`. Nada de force push.
+5. Avise no Slack: link do PR, resumo em 2 ou 3 frases e por onde começar a revisão.
 
 ## Corpo do PR
 
