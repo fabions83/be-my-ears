@@ -65,7 +65,7 @@ Peguei a BME-7: título. Branch `agent/bme-7-...` https://linear.app/...
 EOF
 ```
 
-A URL do webhook fica no Keychain do macOS (item `bme-slack-webhook`) e é segredo: nunca a
+A URL do webhook fica no Keychain da máquina local (item `bme-slack-webhook`) e é segredo: nunca a
 imprima nem a versione. Sem o segredo (ex.: no CI), o script avisa e sai com 0; saída 1 é
 falha no envio. O texto é escapado: `<!channel>` e afins não disparam menção.
 

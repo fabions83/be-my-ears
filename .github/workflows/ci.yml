@@ -41,7 +41,7 @@ jobs:
       - name: Pytest
         run: uv run pytest
 
-      # O hook de revisão e os scripts rodam com o python3 do sistema, que pode ser 3.9 (macOS).
+      # O hook de revisão e os scripts rodam com o python3 do sistema, que pode ser 3.9.
       - name: Hook de revisão e scripts no Python 3.9
         run: |
           uv python install 3.9

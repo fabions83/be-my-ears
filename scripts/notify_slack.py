@@ -8,12 +8,12 @@ Uso (a mensagem vai pelo stdin, num heredoc com o delimitador entre aspas, para 
     Peguei a BME-7: título. Branch `agent/bme-7-...`
     EOF
 
-A URL do webhook do app é um segredo: fica no Keychain do macOS (serviço `bme-slack-webhook`,
-conta = usuário atual) e nunca é impressa nem versionada.
+A URL do webhook do app é um segredo: fica no Keychain da máquina local (serviço
+`bme-slack-webhook`, conta = usuário atual) e nunca é impressa nem versionada.
 
-Saída: 0 = enviado, ou o segredo não existe (ex.: no CI ou fora do macOS; o script só avisa no
-stderr, para não travar quem chamou); 1 = falhou (Keychain trancado, rede, Slack recusou);
-2 = uso errado (mensagem vazia ou longa demais).
+Saída: 0 = enviado, ou o segredo não existe (ex.: no CI, sem o comando `security`; o script só
+avisa no stderr, para não travar quem chamou); 1 = falhou (Keychain trancado, rede, Slack
+recusou); 2 = uso errado (mensagem vazia ou longa demais).
 
 O texto é escapado (`&`, `<`, `>`) antes do envio: menções como `<!channel>` não disparam.
 URLs soltas continuam virando link no Slack.
@@ -61,7 +61,7 @@ def read_webhook_url(runner: Runner = run_security) -> str | None:
     try:
         result = runner(cmd)
     except FileNotFoundError:
-        return None  # sem `security`: não é macOS
+        return None  # sem o comando `security` (ex.: no CI)
     except subprocess.TimeoutExpired as exc:
         raise KeychainError("o Keychain não respondeu (trancado?)") from exc
     except (OSError, subprocess.SubprocessError) as exc:
