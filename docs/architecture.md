@@ -2,7 +2,8 @@
 
 > Status: **proposta** (M0). Descreve o pipeline previsto na [SPEC §6](SPEC.md#6-pipeline-previsto-sujeito-a-adrs).
 > As escolhas de ferramenta e modelo de cada etapa ainda dependem do eval (M1) e são registradas
-> em [ADRs](adr/). Nenhum módulo abaixo existe ainda; os nomes são a divisão sugerida do pacote.
+> em [ADRs](adr/). Os nomes abaixo são a divisão sugerida do pacote. Já existem: `eval` (M1a),
+> a interface `Transcriber` em `transcription` e a lista de notas em `be_my_ears.notes`.
 
 ## Visão geral
 
@@ -31,14 +32,16 @@ isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
 | `analysis` | Tempo, compassos, tonalidade, acordes, divisão de mãos, quantização | Notas + áudio | Notas quantizadas por mão + grade de tempo + acordes | M3 |
 | `notation` | Gerar os arquivos de notação | Saída da análise | MIDI + MusicXML | M2/M3 |
 | `web` | Servidor local e página: partitura (OSMD), cifra, piano roll e player com time-stretch, sincronizados | MusicXML, MIDI, acordes, áudio | UI em `localhost` | M4 |
-| `eval` | Renderizar MIDIs conhecidos em áudio (cenários A e B) e medir F1 de notas com `mir_eval.transcription` | MIDIs de referência | F1 por cenário | M1 |
+| `eval` | Renderizar MIDIs conhecidos em áudio (cenários A e B) e medir F1 de notas com `mir_eval.transcription` ([ADR-0002](adr/0002-dados-do-eval-sintetico.md)) | MIDIs de referência + um `Transcriber` | F1, precisão e revocação por cenário e timbre | M1 |
 
 ### Regras de fronteira
 
-- **A lista de notas é o contrato central.** `transcription` só produz notas; não sabe de
-  compassos nem de mãos. `analysis` não chama modelos de áudio para transcrever.
+- **A lista de notas é o contrato central** (`be_my_ears.notes.Note`: onset, offset, pitch,
+  velocity). `transcription` só produz notas, pela interface `Transcriber` (áudio → notas); não
+  sabe de compassos nem de mãos. `analysis` não chama modelos de áudio para transcrever.
 - **Só `ingest` toca a rede**, e só para baixar o áudio pedido pelo usuário. Nenhuma etapa envia
-  áudio para serviços externos (SPEC §4).
+  áudio para serviços externos (SPEC §4). Exceção: o `eval` baixa os dados de teste fixados no
+  manifesto (MIDIs e soundfont), conferidos por SHA-256 ([ADR-0002](adr/0002-dados-do-eval-sintetico.md)).
 - **`web` não processa áudio pesado.** Ela consome os artefatos prontos; a desaceleração é feita
   no player.
 - **`eval` usa as mesmas funções do pipeline** que o usuário roda, para que o F1 meça o que vai
@@ -48,6 +51,8 @@ isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
 ## Dados locais
 
 - `data/reference/`: áudio das músicas de referência (R1–R5). Ignorado pelo git.
+- `data/cache/eval/`: MIDIs, soundfont e trechos do eval, baixados ou gerados pelo `bme-eval`.
+  Ignorado pelo git.
 - Caches de modelos e diretórios de trabalho também ficam fora do git (veja `.gitignore`).
 
 ## Riscos conhecidos

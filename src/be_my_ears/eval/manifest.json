@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "excerpt_seconds": 30.0,
+  "sources": {
+    "midi_archive": {
+      "urls": [
+        "http://hog.ee.columbia.edu/craffel/lmd/clean_midi.tar.gz"
+      ],
+      "sha256": "de1bb64cbc0cf35545a05b5c3e786aa6890cfa144edffc4b827ff41bf8c33dc5",
+      "size": 234283029,
+      "license": "CC-BY-4.0 (Lakh MIDI Dataset, Colin Raffel)"
+    },
+    "soundfont": {
+      "package": {
+        "urls": [
+          "https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-5.3_all.deb",
+          "https://snapshot.debian.org/archive/debian/20240101T000000Z/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-5.3_all.deb"
+        ],
+        "sha256": "6f531493ac4e4d9772fd96b2488ea1790af81c196135fbdd25997da0781fc60e",
+        "size": 119610208,
+        "license": "MIT (FluidR3_GM, Frank Wen)"
+      },
+      "member": "./usr/share/sounds/sf2/FluidR3_GM.sf2",
+      "member_sha256": "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0"
+    }
+  },
+  "excerpts": [
+    {
+      "id": "piano-01",
+      "timbre": "piano",
+      "source": "clean_midi/Antonello Venditti/Sara.mid",
+      "sha256": "000f008af342b0ebb991c6e912e8d6d4924f99d244f8a40a23c9445ea2bfb7e2",
+      "keyboard_track": 1,
+      "voice_track": 2,
+      "band_tracks": [
+        0,
+        3,
+        4,
+        7
+      ],
+      "start": 150.0,
+      "keyboard_notes": 178
+    },
+    {
+      "id": "piano-02",
+      "timbre": "piano",
+      "source": "clean_midi/John Elton/Madman Across the Water.mid",
+      "sha256": "0011c34d0217410a537e5c44d6f8c055f15e2b6408ca44deb2b2f2661d443ce3",
+      "keyboard_track": 0,
+      "voice_track": 3,
+      "band_tracks": [
+        1,
+        5,
+        6,
+        7,
+        8
+      ],
+      "start": 305.0,
+      "keyboard_notes": 153
+    },
+    {
+      "id": "piano-03",
+      "timbre": "piano",
+      "source": "clean_midi/Elvis Presley/All Shook Up.2.mid",
+      "sha256": "002bed2f612aea28b9c67875dbc2dc6e7256664b588514309b984b469cd8e092",
+      "keyboard_track": 0,
+      "voice_track": 3,
+      "band_tracks": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "start": 30.0,
+      "keyboard_notes": 291
+    },
+    {
+      "id": "piano-04",
+      "timbre": "piano",
+      "source": "clean_midi/Blondie/Heart of Glass.5.mid",
+      "sha256": "0036b954fe984e3273c25db8fbebce71b902b1972daf2ef0447830156a9a329c",
+      "keyboard_track": 1,
+      "voice_track": 5,
+      "band_tracks": [
+        0,
+        2,
+        3,
+        6
+      ],
+      "start": 185.0,
+      "keyboard_notes": 172
+    },
+    {
+      "id": "piano-05",
+      "timbre": "piano",
+      "source": "clean_midi/The Beatles/The Night Before.mid",
+      "sha256": "00781acd90fa6fdc484b3b7e948854e74ff9b8f6de1a80c77870736ffb80453f",
+      "keyboard_track": 5,
+      "voice_track": 6,
+      "band_tracks": [
+        1,
+        2,
+        3,
+        4,
+        8
+      ],
+      "start": 125.0,
+      "keyboard_notes": 204
+    },
+    {
+      "id": "piano-06",
+      "timbre": "piano",
+      "source": "clean_midi/Crow Sheryl/All I Wanna Do.mid",
+      "sha256": "008064fe4f030133d1e61836008e799e0616de50f119bfddf8033afb6513adea",
+      "keyboard_track": 1,
+      "voice_track": 3,
+      "band_tracks": [
+        0,
+        5,
+        6,
+        7
+      ],
+      "start": 115.0,
+      "keyboard_notes": 189
+    },
+    {
+      "id": "piano-07",
+      "timbre": "piano",
+      "source": "clean_midi/Madonna/Live to Tell.mid",
+      "sha256": "00a6cdffc3f9f16ba25053f5870733cc6f715d10075d4c59c9deedba05422df4",
+      "keyboard_track": 0,
+      "voice_track": 8,
+      "band_tracks": [
+        3,
+        5,
+        6,
+        10
+      ],
+      "start": 110.0,
+      "keyboard_notes": 135
+    },
+    {
+      "id": "organ-01",
+      "timbre": "organ",
+      "source": "clean_midi/Reeves/Dancing in the Street.mid",
+      "sha256": "0047723d3ca3b00de92a3dd78014ca95341ed691bc0e5f3fb6c9fb8bf5ba010a",
+      "keyboard_track": 4,
+      "voice_track": 7,
+      "band_tracks": [
+        0,
+        1,
+        8,
+        11
+      ],
+      "start": 75.0,
+      "keyboard_notes": 48
+    },
+    {
+      "id": "organ-02",
+      "timbre": "organ",
+      "source": "clean_midi/McCartney/Temporary Secretary.mid",
+      "sha256": "0051b9b199ea806c09fa4d01efee4c448ecf50f64dbe56e0d1c2211b274322b7",
+      "keyboard_track": 6,
+      "voice_track": 3,
+      "band_tracks": [
+        0,
+        1,
+        9
+      ],
+      "start": 15.0,
+      "keyboard_notes": 118
+    },
+    {
+      "id": "organ-03",
+      "timbre": "organ",
+      "source": "clean_midi/Led Zeppelin/Since I've Been Loving You.2.mid",
+      "sha256": "007d44b8812ab59b5f0e1e1b8b7ca5517bdc0d7c2fe6e3cc2b9ba1996ae79fd7",
+      "keyboard_track": 3,
+      "voice_track": 0,
+      "band_tracks": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "start": 370.0,
+      "keyboard_notes": 101
+    },
+    {
+      "id": "organ-04",
+      "timbre": "organ",
+      "source": "clean_midi/Four Tops/Standing in the Shadow of Love.mid",
+      "sha256": "00d248c472552fecc9c37144e27b5b9111ba9ac7c66648820d0387539f99718a",
+      "keyboard_track": 2,
+      "voice_track": 4,
+      "band_tracks": [
+        0,
+        3,
+        6,
+        7,
+        8
+      ],
+      "start": 100.0,
+      "keyboard_notes": 63
+    },
+    {
+      "id": "organ-05",
+      "timbre": "organ",
+      "source": "clean_midi/Swingin' Medallions/Double Shot (Of My Baby's Love).mid",
+      "sha256": "01aca24cd17397814f192a82ff5f001c0eaca1b03086177ccf23d17263e49054",
+      "keyboard_track": 2,
+      "voice_track": 8,
+      "band_tracks": [
+        1,
+        4,
+        5,
+        7
+      ],
+      "start": 50.0,
+      "keyboard_notes": 90
+    },
+    {
+      "id": "organ-06",
+      "timbre": "organ",
+      "source": "clean_midi/Ramazzotti/Ti sposero perche.1.mid",
+      "sha256": "01ade29f3e806d729ba12d9c6780791f5f318136f8e62da296c1533e3c9edc88",
+      "keyboard_track": 0,
+      "voice_track": 11,
+      "band_tracks": [
+        1,
+        8,
+        10,
+        13
+      ],
+      "start": 120.0,
+      "keyboard_notes": 93
+    },
+    {
+      "id": "organ-07",
+      "timbre": "organ",
+      "source": "clean_midi/Marley Bob/No Woman, No Cry.mid",
+      "sha256": "01b3ffb4b79b097595196d97946c012dc05471cc98ae8019847de75c945a2a86",
+      "keyboard_track": 2,
+      "voice_track": 4,
+      "band_tracks": [
+        0,
+        1,
+        3
+      ],
+      "start": 225.0,
+      "keyboard_notes": 148
+    },
+    {
+      "id": "synth-01",
+      "timbre": "synth",
+      "source": "clean_midi/Lou Reed/Walk On The Wild Side.mid",
+      "sha256": "0017aa30be9714ebb66e75214f8ddc72b004b2dfdfa93f74699aff1f26eaed1c",
+      "keyboard_track": 7,
+      "voice_track": 0,
+      "band_tracks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start": 95.0,
+      "keyboard_notes": 45
+    },
+    {
+      "id": "synth-02",
+      "timbre": "synth",
+      "source": "clean_midi/Kiss/God of Thunder.mid",
+      "sha256": "00814d0383b4138c897073f82e3a5f64030195f7f277e18fa85770d5147e420f",
+      "keyboard_track": 0,
+      "voice_track": 3,
+      "band_tracks": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "start": 75.0,
+      "keyboard_notes": 141
+    },
+    {
+      "id": "synth-03",
+      "timbre": "synth",
+      "source": "clean_midi/Rush/Chemistry.mid",
+      "sha256": "0094825c381c74f0542a725c8a07040b8d9fa86046a47337538d6d4202872d40",
+      "keyboard_track": 4,
+      "voice_track": 0,
+      "band_tracks": [
+        1,
+        2,
+        5,
+        6,
+        7
+      ],
+      "start": 155.0,
+      "keyboard_notes": 136
+    },
+    {
+      "id": "synth-04",
+      "timbre": "synth",
+      "source": "clean_midi/Raf/Siamo soli nell'immenso.mid",
+      "sha256": "00e49d3887231f4aea764fcdf428b577d2dd1e591d2bef20de8cb50c67095f67",
+      "keyboard_track": 3,
+      "voice_track": 8,
+      "band_tracks": [
+        2,
+        4,
+        5
+      ],
+      "start": 150.0,
+      "keyboard_notes": 68
+    },
+    {
+      "id": "synth-05",
+      "timbre": "synth",
+      "source": "clean_midi/Boston/It's Easy.mid",
+      "sha256": "00f839499375d852d3589fe3dee98c2f13afbfb2b6eeee5069beb5814a81c4e8",
+      "keyboard_track": 0,
+      "voice_track": 10,
+      "band_tracks": [
+        2,
+        4,
+        5,
+        8,
+        9
+      ],
+      "start": 130.0,
+      "keyboard_notes": 73
+    },
+    {
+      "id": "synth-06",
+      "timbre": "synth",
+      "source": "clean_midi/The Cranberries/Cordell.2.mid",
+      "sha256": "01025b775b6b2524996e6e29073874ffc18a36183093870ac79a6a0176f2a727",
+      "keyboard_track": 5,
+      "voice_track": 9,
+      "band_tracks": [
+        0,
+        7,
+        8
+      ],
+      "start": 165.0,
+      "keyboard_notes": 69
+    },
+    {
+      "id": "synth-07",
+      "timbre": "synth",
+      "source": "clean_midi/Pooh/Compleanno di maggio.mid",
+      "sha256": "012758689f76f7d76bc0d808ff31ee93441320e015527c0cdf5b54f912eca9cf",
+      "keyboard_track": 6,
+      "voice_track": 8,
+      "band_tracks": [
+        1,
+        2,
+        5,
+        7,
+        9
+      ],
+      "start": 165.0,
+      "keyboard_notes": 58
+    }
+  ]
+}

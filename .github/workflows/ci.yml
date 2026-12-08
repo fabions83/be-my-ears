@@ -38,7 +38,16 @@ jobs:
       - name: Pyright
         run: uv run pyright
 
+      # Smoke do eval (BME-7): renderiza MIDIs sintéticos com o FluidSynth. Sem modelos pesados.
+      - name: FluidSynth e soundfont GM para o smoke do eval
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm
+
       - name: Pytest
+        env:
+          BME_EVAL_SOUNDFONT: /usr/share/sounds/sf2/FluidR3_GM.sf2
+          BME_EVAL_SMOKE_REQUIRED: "1"
         run: uv run pytest
 
       # O hook de revisão e os scripts rodam com o python3 do sistema, que pode ser 3.9.

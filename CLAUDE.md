@@ -16,7 +16,12 @@ uv run pytest                # testes
 uv run ruff check .          # lint
 uv run ruff format .         # formatação (CI roda com --check)
 uv run pyright               # tipos (strict em src/be_my_ears)
+uv run bme-eval run          # eval sintético: F1 nos cenários A e B (precisa de fluidsynth)
 ```
+
+O eval baixa os MIDIs e o soundfont na primeira vez (~350 MB, conferidos por SHA-256) para
+`data/cache/eval/` (ignorado pelo git) e gera os trechos ali. `--transcriber` escolhe o
+transcritor (hoje só `oracle`), `--output <arquivo>.json` grava o resultado. Detalhes na ADR-0002.
 
 O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push para `main`.
 
