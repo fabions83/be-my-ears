@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import lzma
 import tarfile
@@ -81,6 +82,24 @@ def test_download_verifies_hash_and_falls_back(
     # Já verificado: não baixa de novo.
     fetch.download(remote, dest, log=False)
     assert len(calls) == 2
+
+
+def test_download_falls_back_on_truncated_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"ok"
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        if request.full_url == "http://broken/f":
+            raise http.client.IncompleteRead(b"o", 1)
+        return FakeResponse(payload)
+
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    remote = RemoteFile(("http://broken/f", "http://ok/f"), sha(payload), 2, "MIT")
+    dest = tmp_path / "f"
+    fetch.download(remote, dest, log=False)
+    assert dest.read_bytes() == payload
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
 
 
 def test_download_fails_when_no_mirror_matches(

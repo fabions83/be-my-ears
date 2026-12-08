@@ -8,6 +8,7 @@ em caminhos escolhidos por nós, nunca pelo nome dentro do pacote.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import lzma
 import tarfile
@@ -59,8 +60,9 @@ def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
             print(f"baixando {url} ({remote.size / 1e6:.0f} MB)…", flush=True)
         try:
             digest = _stream_to(url, partial)
-        except OSError as exc:
-            errors.append(f"{url}: {exc}")
+        except (OSError, http.client.HTTPException) as exc:
+            errors.append(f"{url}: {exc!r}")
+            partial.unlink(missing_ok=True)
             continue
         if digest != remote.sha256:
             errors.append(f"{url}: SHA-256 {digest}, esperado {remote.sha256}")

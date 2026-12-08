@@ -23,7 +23,13 @@ def test_invalid_note(args: tuple[float, float, int, int]) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["[]", '{"notes": 1}', '{"notes": [[0, 1, 60]]}', '{"notes": [[0, 1, "60", 100]]}'],
+    [
+        "[]",
+        '{"notes": 1}',
+        '{"notes": [[0, 1, 60]]}',
+        '{"notes": [[0, 1, "60", 100]]}',
+        '{"notes": [[0, 1, true, 100]]}',
+    ],
 )
 def test_malformed_json(text: str) -> None:
     with pytest.raises(ValueError):

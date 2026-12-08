@@ -7,7 +7,8 @@ Regras do corte (as mesmas para o gabarito e para o áudio):
   O `END_GUARD` evita notas que começariam a soar no último instante do áudio.
 - O offset de uma nota que atravessa o fim do trecho é cortado no fim do trecho.
 - O estado dos controladores (volume, pedal etc.) e do pitch bend no início do trecho é
-  preservado: o último valor anterior ao trecho vai para o tempo 0.
+  preservado: o último valor anterior ao trecho vai para o tempo 0, na ordem original.
+- O teclado é renderizado sem pitch bend, para o áudio bater com o pitch do gabarito.
 - O gabarito é lido do MIDI do teclado já gravado, para casar ao tick com o que foi renderizado.
 """
 
@@ -33,8 +34,12 @@ def cut_instrument(
     *,
     program: int | None = None,
     name: str | None = None,
+    pitch_bends: bool = True,
 ) -> pretty_midi.Instrument:
-    """Copia uma faixa recortada na janela `[start, start + duration)`, com tempo zerado."""
+    """Copia uma faixa recortada na janela `[start, start + duration)`, com tempo zerado.
+
+    Com `pitch_bends=False`, descarta o pitch bend: o áudio fica na altura exata das notas.
+    """
     end = start + duration
     last_onset = end - END_GUARD
     out = pretty_midi.Instrument(
@@ -65,10 +70,13 @@ def cut_instrument(
             out.control_changes.append(
                 pretty_midi.ControlChange(cc.number, cc.value, cc.time - start)
             )
-    out.control_changes[:0] = [
-        pretty_midi.ControlChange(number, cc.value, 0.0) for number, cc in sorted(last_cc.items())
-    ]
+    # Na ordem em que aconteceram: RPN (101/100) antes do data entry (6), reset (121) antes
+    # dos demais.
+    restored = sorted(last_cc.values(), key=lambda c: c.time)
+    out.control_changes[:0] = [pretty_midi.ControlChange(c.number, c.value, 0.0) for c in restored]
 
+    if not pitch_bends:
+        return out
     last_bend: pretty_midi.PitchBend | None = None
     for bend in sorted(source.pitch_bends, key=lambda b: b.time):
         if bend.time <= start:
@@ -105,7 +113,10 @@ def build_excerpt_midis(
         raise ValueError("a faixa de teclado não pode ser de bateria")
 
     keys = pretty_midi.PrettyMIDI(resolution=MIDI_RESOLUTION)
-    keys.instruments.append(cut_instrument(tracks[keyboard_track], start, duration))
+    # Sem pitch bend no teclado: o gabarito tem só o pitch da nota, e o áudio precisa bater com ele.
+    keys.instruments.append(
+        cut_instrument(tracks[keyboard_track], start, duration, pitch_bends=False)
+    )
 
     band = pretty_midi.PrettyMIDI(resolution=MIDI_RESOLUTION)
     for index in band_tracks:

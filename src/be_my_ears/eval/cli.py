@@ -6,7 +6,6 @@ import argparse
 import io
 import json
 import platform
-import sys
 import tarfile
 import tempfile
 import time
@@ -28,14 +27,24 @@ from be_my_ears.transcription import Transcriber
 DEFAULT_DATA_DIR = Path("data/cache/eval")
 
 
-def _oracle(excerpts: Sequence[RenderedExcerpt]) -> Transcriber:
-    return OracleTranscriber({path: e.reference for e in excerpts for path in e.audio.values()})
+ORACLE = "oracle"
+
+# Transcritores candidatos. A M1b registra os seus aqui. A fábrica não recebe nada do eval, para
+# que nenhum candidato veja o gabarito; só o oráculo (abaixo) recebe.
+TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {}
 
 
-# Transcritores disponíveis. A M1b registra os candidatos aqui.
-TRANSCRIBERS: dict[str, Callable[[Sequence[RenderedExcerpt]], Transcriber]] = {
-    "oracle": _oracle,
-}
+def make_transcriber(name: str, excerpts: Sequence[RenderedExcerpt]) -> Transcriber:
+    if name == ORACLE:
+        return OracleTranscriber({p: e.reference for e in excerpts for p in e.audio.values()})
+    return TRANSCRIBERS[name]()
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("precisa ser um inteiro maior que zero")
+    return value
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -43,7 +52,7 @@ def _run(args: argparse.Namespace) -> int:
     data_dir: Path = args.data_dir
     started = time.monotonic()
     excerpts = build_dataset(manifest, data_dir, limit=args.limit)
-    transcriber = TRANSCRIBERS[args.transcriber](excerpts)
+    transcriber = make_transcriber(args.transcriber, excerpts)
     context = {
         "manifest_version": str(manifest.version),
         "fluidsynth": render.fluidsynth_version(),
@@ -105,11 +114,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_DATA_DIR,
         help=f"onde ficam downloads e trechos gerados (padrão: {DEFAULT_DATA_DIR})",
     )
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="command", required=True)
 
-    run = sub.add_parser("run", help="baixa, gera os trechos e mede o F1 (padrão)")
-    run.add_argument("--transcriber", choices=sorted(TRANSCRIBERS), default="oracle")
-    run.add_argument("--limit", type=int, default=None, help="usa só os N primeiros trechos")
+    run = sub.add_parser("run", help="baixa, gera os trechos e mede o F1")
+    run.add_argument("--transcriber", choices=[ORACLE, *sorted(TRANSCRIBERS)], default=ORACLE)
+    run.add_argument(
+        "--limit", type=_positive_int, default=None, help="usa só os N primeiros trechos"
+    )
     run.add_argument("--output", type=Path, default=None, help="grava o resultado em JSON")
     run.set_defaults(func=_run)
 
@@ -123,10 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    if args.command is None:
-        args = parser.parse_args([*(argv if argv is not None else sys.argv[1:]), "run"])
+    args = build_parser().parse_args(argv)
     func: Callable[[argparse.Namespace], int] = args.func
     return func(args)
 

@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
-from be_my_ears.eval.cli import TRANSCRIBERS, build_parser
+import pytest
+
+from be_my_ears.eval.cli import build_parser, make_transcriber
 from be_my_ears.eval.dataset import RenderedExcerpt, Scenario
 from be_my_ears.eval.gm import Timbre
 from be_my_ears.eval.runner import evaluate
@@ -50,11 +52,17 @@ def test_report_by_scenario_and_timbre(tmp_path: Path) -> None:
 
 def test_oracle_through_registry(tmp_path: Path) -> None:
     items = excerpts(tmp_path)
-    report = evaluate(TRANSCRIBERS["oracle"](items), items)
+    report = evaluate(make_transcriber("oracle", items), items)
     assert all(report.summary(s).f1 == 1.0 for s in Scenario)
 
 
-def test_cli_defaults_to_run() -> None:
+def test_cli_run_defaults() -> None:
     args = build_parser().parse_args(["run"])
     assert args.transcriber == "oracle"
     assert args.limit is None
+
+
+@pytest.mark.parametrize("argv", [[], ["run", "--limit", "0"], ["run", "--limit", "-1"]])
+def test_cli_rejects_bad_usage(argv: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(argv)

@@ -21,7 +21,7 @@ from be_my_ears.eval.manifest import ExcerptSpec, Manifest
 from be_my_ears.notes import Note, read_notes, write_notes
 
 # Mude quando o corte, a renderização ou a mixagem mudarem: invalida o cache dos trechos.
-RENDER_VERSION = 2
+RENDER_VERSION = 3
 
 
 class Scenario(StrEnum):
@@ -68,6 +68,9 @@ def build_excerpt(
     return RenderedExcerpt(spec.id, spec.timbre, audio, reference)
 
 
+_RENDERED_FILES = ("A.wav", "B.wav", "reference.json")
+
+
 def _load_rendered(spec: ExcerptSpec, out_dir: Path) -> RenderedExcerpt:
     audio = {Scenario.A: out_dir / "A.wav", Scenario.B: out_dir / "B.wav"}
     return RenderedExcerpt(spec.id, spec.timbre, audio, read_notes(out_dir / "reference.json"))
@@ -97,7 +100,7 @@ def build_dataset(
     for spec in specs:
         out_dir = data_dir / "rendered" / f"{spec.id}-{_cache_key(spec, manifest, fluidsynth)}"
         done = out_dir / "done"
-        if done.is_file():
+        if done.is_file() and all((out_dir / f).is_file() for f in _RENDERED_FILES):
             excerpt = _load_rendered(spec, out_dir)
         else:
             if log:

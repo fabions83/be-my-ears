@@ -56,7 +56,7 @@ def notes_from_json(text: str) -> list[Note]:
         onset, offset, pitch, velocity = row
         if not (_is_number(onset) and _is_number(offset)):
             raise ValueError(f"nota malformada: {row!r}")
-        if not (isinstance(pitch, int) and isinstance(velocity, int)):
+        if not (_is_int(pitch) and _is_int(velocity)):
             raise ValueError(f"nota malformada: {row!r}")
         notes.append(Note(float(onset), float(offset), pitch, velocity))
     return notes
@@ -66,6 +66,10 @@ def _as_list(value: object, what: str) -> list[object]:
     if not isinstance(value, list):
         raise ValueError(f"{what} precisa ser uma lista")
     return cast(list[object], value)
+
+
+def _is_int(value: object) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _is_number(value: object) -> TypeGuard[int | float]:

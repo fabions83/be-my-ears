@@ -40,7 +40,8 @@ isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
   velocity). `transcription` só produz notas, pela interface `Transcriber` (áudio → notas); não
   sabe de compassos nem de mãos. `analysis` não chama modelos de áudio para transcrever.
 - **Só `ingest` toca a rede**, e só para baixar o áudio pedido pelo usuário. Nenhuma etapa envia
-  áudio para serviços externos (SPEC §4).
+  áudio para serviços externos (SPEC §4). Exceção: o `eval` baixa os dados de teste fixados no
+  manifesto (MIDIs e soundfont), conferidos por SHA-256 ([ADR-0002](adr/0002-dados-do-eval-sintetico.md)).
 - **`web` não processa áudio pesado.** Ela consome os artefatos prontos; a desaceleração é feita
   no player.
 - **`eval` usa as mesmas funções do pipeline** que o usuário roda, para que o F1 meça o que vai

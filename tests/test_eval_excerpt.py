@@ -49,6 +49,41 @@ def test_controller_state_is_carried_to_time_zero() -> None:
     assert (64, 0, 0.0) in ccs
 
 
+def test_keyboard_has_no_pitch_bend_but_band_keeps_it() -> None:
+    song = synthetic_song(1)
+    song.instruments[KEYS].pitch_bends.append(pretty_midi.PitchBend(4096, 1.0))
+    song.instruments[VOICE].pitch_bends.append(pretty_midi.PitchBend(2048, 1.0))
+    keys, band = build_excerpt_midis(
+        song,
+        keyboard_track=KEYS,
+        voice_track=VOICE,
+        band_tracks=(DRUMS, BASS, GUITAR),
+        start=START,
+        duration=DURATION,
+    )
+    assert keys.instruments[0].pitch_bends == []
+    assert [(b.pitch, b.time) for b in band.instruments[-1].pitch_bends] == [(2048, 0.0)]
+
+
+def test_restored_controllers_keep_original_order() -> None:
+    song = synthetic_song(1)
+    track = song.instruments[KEYS]
+    track.control_changes = [
+        pretty_midi.ControlChange(101, 0, 0.1),
+        pretty_midi.ControlChange(100, 0, 0.2),
+        pretty_midi.ControlChange(6, 12, 0.3),
+    ]
+    keys, _ = build_excerpt_midis(
+        song,
+        keyboard_track=KEYS,
+        voice_track=VOICE,
+        band_tracks=(DRUMS, BASS, GUITAR),
+        start=START,
+        duration=DURATION,
+    )
+    assert [c.number for c in keys.instruments[0].control_changes] == [101, 100, 6]
+
+
 def test_reference_survives_midi_roundtrip(tmp_path: Path) -> None:
     keys, _ = cut()
     reloaded = notes_of(write_and_reload(keys, tmp_path / "keys.mid"))
