@@ -56,7 +56,8 @@ sessão principal a repassa ao humano e chama o `implementer` de novo com a resp
    confere é o humano, pelo resumo dela no corpo do PR.
 5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões (os achados do
    `code-reviewer` contam). Depois disso, só corrija vulnerabilidade real ou bug de
-   comportamento; o resto vai para o PR como "achados não corrigidos" e vira issue de follow-up. Se precisar de mais, pergunte ao humano.
+   comportamento; o resto vai para o PR como "achados não corrigidos" e vira issue de
+   follow-up. Se precisar de mais, pergunte ao humano.
 6. Abra o PR num comando isolado, com o corpo num arquivo (é a única forma que o hook aceita):
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
    O hook também bloqueia comandos que só *mencionam* a criação de PR num texto (commit,

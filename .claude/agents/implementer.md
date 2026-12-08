@@ -56,7 +56,8 @@ Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do webhook. 
    trava de processo ou estilo. Corrija o que vale a pena, faça um novo commit e rode as
    revisões de novo (o hook só aceita revisões feitas no `HEAD` atual).
 3. **No máximo 2 rodadas de correção** (os achados do `code-reviewer` contam). Depois disso,
-   só corrija vulnerabilidade ou bug de comportamento; o resto entra no PR como "achados não corrigidos" e vira issue de follow-up.
+   só corrija vulnerabilidade ou bug de comportamento; o resto entra no PR como "achados não
+   corrigidos" e vira issue de follow-up.
    Precisa de mais rodadas? Pare e pergunte ao humano.
 4. Faça push num comando, e abra o PR em outro, como o agente, com o corpo num arquivo:
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
