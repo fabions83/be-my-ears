@@ -29,6 +29,12 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 
 ## Fluxo: issue → branch → PR
 
+Pediram para implementar uma issue do time BME? A sessão principal **delega ao agente
+`implementer`** e não implementa ela mesma: repassa só a referência da issue e, no fim, relata
+o link do PR e o resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta,
+sem consultar o humano a cada passo; fala com ele só pelo `#bme-dev`, nos momentos da seção
+"Avisos no Slack".
+
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
    reconhece → pare e pergunte ao humano.
@@ -42,14 +48,17 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de
    burlar o hook é `nit`, não bug, a menos que seja trivial de corrigir ou permita algo além de
    pular a revisão (ex.: executar outro comando escondido).
-5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões. Depois disso,
-   só corrija vulnerabilidade real ou bug de comportamento; o resto vai para o PR como
-   "achados não corrigidos" e vira issue de follow-up. Se precisar de mais, pergunte ao humano.
+   A revisão do agente `code-reviewer` também é **obrigatória**: ele recebe só a base e a
+   branch, nunca o raciocínio de quem implementou. O hook não a verifica; quem confere é o
+   humano, pelo resumo dela no corpo do PR.
+5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões (os achados do
+   `code-reviewer` contam). Depois disso, só corrija vulnerabilidade real ou bug de
+   comportamento; o resto vai para o PR como "achados não corrigidos" e vira issue de follow-up. Se precisar de mais, pergunte ao humano.
 6. Abra o PR num comando isolado, com o corpo num arquivo (é a única forma que o hook aceita):
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
    O hook também bloqueia comandos que só *mencionam* a criação de PR num texto (commit,
    comentário): ponha esse texto num arquivo.
-7. Corpo do PR: link da issue, resumo dos achados das duas revisões, como foi testado e uma
+7. Corpo do PR: link da issue, resumo dos achados das três revisões, como foi testado e uma
    seção "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
 8. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.
 
@@ -94,6 +103,8 @@ falha no envio. O texto é escapado: `<!channel>` e afins não disparam menção
 
 ## Agentes (`.claude/agents/`)
 
-- `implementer` — implementa uma issue seguindo SPEC, ADRs e este arquivo.
-- `code-reviewer` — revisa o diff com contexto limpo (só diff + docs).
+- `implementer` — implementa uma issue de ponta a ponta seguindo SPEC, ADRs e este arquivo. A
+  sessão principal delega a ele toda implementação de issue (veja "Fluxo").
+- `code-reviewer` — revisa o diff com contexto limpo (só diff + docs). Obrigatório antes de
+  todo PR.
 - `eval-runner` — roda o eval e reporta o delta de F1 (o eval chega no M1).
