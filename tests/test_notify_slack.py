@@ -82,7 +82,7 @@ def test_reads_keychain_item_for_current_user() -> None:
     assert run(["oi"], runner=runner) == 0
     (cmd,) = calls
     assert cmd[:2] == ["security", "find-generic-password"]
-    assert cmd[cmd.index("-s") + 1] == "bme-slack-webhook"
+    assert cmd[cmd.index("-s") + 1] == "bme-agentes-webhook"
     assert "-w" in cmd
 
 
