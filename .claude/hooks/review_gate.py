@@ -2,8 +2,12 @@
 """Portão de revisão antes do PR (hook do Claude Code).
 
 Regra: um PR só é criado depois de /code-review e /security-review terem rodado no commit
-atual (HEAD), e o corpo do PR precisa resumir os achados das duas. O /security-review é
+atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /security-review é
 dispensado quando o diff só tem Markdown de documentação.
+
+O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
+(CLAUDE.md, passo 4 do fluxo), não deixa rastro que o hook consiga ler: quem a confere é o
+humano, pelo corpo do PR.
 
 Subcomandos (ligados em .claude/settings.json):
 
@@ -129,7 +133,7 @@ def required_reviews(cwd: Path) -> list[str]:
         diff = ("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames")
         try:
             files = git(cwd, *diff, f"{base}...HEAD").splitlines()
-        except GitError:  # ex.: clone raso sem merge base; na dúvida, exige as duas
+        except GitError:  # ex.: clone raso sem merge base; na dúvida, exige os dois skills
             break
         if files and all(is_plain_doc(f) for f in files):
             return ["code-review"]
@@ -271,6 +275,15 @@ def parse_canonical(command: str) -> PrCommand | str:
     return parsed
 
 
+def mentions_review(body: str, review: str) -> bool:
+    """O corpo cita a revisão como palavra inteira (`code-review` não conta em `code-reviewer`).
+
+    Só letras, dígitos e hífen colam na palavra: `_code-review_` (itálico) conta.
+    """
+    pattern = rf"(?<![A-Za-z0-9-]){re.escape(review)}(?![A-Za-z0-9-])"
+    return re.search(pattern, body, re.IGNORECASE) is not None
+
+
 def body_text(pr: PrCommand, cwd: Path) -> tuple[str, str | None]:
     """(texto do corpo do PR, problema ao lê-lo ou None)."""
     if len(pr.body_files) != 1:
@@ -330,10 +343,13 @@ def gate_problems(command: str, cwd: Path) -> list[str]:
     if unreadable:
         problems.append(unreadable)
     else:
-        absent = [r for r in required if r not in body.lower()]
+        absent = [r for r in required if not mentions_review(body, r)]
         if absent:
             listed = " e ".join(f"/{r}" for r in absent)
-            problems.append(f"o corpo do PR precisa resumir os achados de {listed}.")
+            problems.append(
+                f"o corpo do PR precisa resumir os achados de {listed} "
+                "(o hook só confere que a revisão é citada)."
+            )
     return problems
 
 

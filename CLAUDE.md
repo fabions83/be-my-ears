@@ -41,37 +41,41 @@ resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta, s
 humano a cada passo; fala com ele só pelo `#bme-dev`, nos momentos da seção "Avisos no Slack".
 Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a pergunta; a
 sessão principal a repassa ao humano e chama o `implementer` de novo com a resposta, a branch,
-o SHA do último commit dele e a rodada de revisão em que parou. Commits até esse SHA contam
-como conhecidos.
+a pasta do worktree, o SHA do último commit dele e a rodada de revisão em que parou. Commits
+até esse SHA contam como conhecidos.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
    reconhece → pare e pergunte ao humano.
 2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
 3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
-4. Antes do PR, no commit final: `/code-review` e `/security-review`. O segundo é dispensado
-   se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e
-   `SKILL.md` configuram agentes e não contam. Veja o estado com
-   `python3 .claude/hooks/review_gate.py status`.
+4. Antes do PR, no commit final: `/security-review` e depois `/code-review` (ordem recomendada;
+   o hook não a confere). O primeiro é dispensado se o diff só tiver `*.md` de documentação;
+   `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` configuram agentes e não contam.
+   Veja o estado com `python3 .claude/hooks/review_gate.py status`.
    O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de
    burlar o hook é `nit`, não bug, a menos que seja trivial de corrigir ou permita algo além de
    pular a revisão (ex.: executar outro comando escondido).
    A revisão do agente `code-reviewer` também é **obrigatória**: ele recebe só a base e a
-   branch, nunca o raciocínio de quem implementou. Se o `implementer` não conseguir chamá-lo,
-   a sessão principal chama e devolve os achados a ele, com os mesmos dados de retomada
-   (branch, SHA e rodada). O hook não verifica essa revisão; quem
-   confere é o humano, pelo resumo dela no corpo do PR.
-5. **Limite de rodadas:** no máximo 2 rodadas de correção a partir das revisões (os achados do
-   `code-reviewer` contam). Depois disso, só corrija vulnerabilidade real ou bug de
-   comportamento; o resto vai para o PR como "achados não corrigidos" e vira issue de
-   follow-up. Se precisar de mais, pergunte ao humano.
+   branch pelo nome (ex.: `origin/main...agent/bme-7-eval-sintetico`), nunca o raciocínio de
+   quem implementou. O `implementer` chama o `code-reviewer` (e o `eval-runner`, se mudou o
+   pipeline) com a ferramenta `Agent`. Se ela faltar ou a chamada falhar, a sessão principal
+   chama o subagente e devolve o resultado a ele, com os mesmos dados de retomada. O hook
+   não verifica essa revisão; quem confere é o humano, pelo resumo dela no corpo do PR.
+5. **Limite de rodadas:** uma rodada de correção é um commit que corrige achados de revisão,
+   seguido de novas revisões (os achados do `code-reviewer` contam). No máximo 2 rodadas
+   livres. Da 3ª em diante, só vulnerabilidade real ou bug de comportamento, e o PR registra
+   cada rodada extra com o achado que a justificou; o resto vai para o PR como "achados não
+   corrigidos" e vira issue de follow-up. Corrigir outra coisa depois da 2ª rodada exige
+   perguntar ao humano antes.
 6. Abra o PR num comando isolado, com o corpo num arquivo (é a única forma que o hook aceita):
    `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
    O hook também bloqueia comandos que só *mencionam* a criação de PR num texto (commit,
    comentário): ponha esse texto num arquivo.
-7. Corpo do PR: link da issue, resumo dos achados das revisões feitas, como foi testado e uma
-   seção "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
+7. Corpo do PR: link da issue, resumo dos achados de `/code-review`, `/security-review` (ou o
+   motivo da dispensa) e do `code-reviewer` (com o veredito), como foi testado e uma seção
+   "Como revisar". Agentes **nunca** fazem merge nem force push; o humano aprova.
 8. Ambiguidade na SPEC: não invente. Comente na issue, siga a opção mais conservadora e cite no PR.
 
 ## Avisos no Slack (`#bme-dev`)

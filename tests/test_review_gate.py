@@ -162,6 +162,40 @@ def test_body_must_summarize_both_reviews(code_repo: Path) -> None:
     assert "precisa resumir" in result.stderr
 
 
+def test_code_reviewer_does_not_count_as_code_review(code_repo: Path) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text("Resumo /security-review: nada. code-reviewer: aprovar.")
+    result = gate(code_repo, PR)
+    assert result.returncode == 2
+    assert "/code-review" in result.stderr
+
+
+def test_body_with_all_three_reviews_passes(code_repo: Path) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text(f"{SUMMARY} Agente `code-reviewer`: aprovar.")
+    assert gate(code_repo, PR).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("/code-review: nada", True),
+        ("`/code-review`", True),
+        ("_code-review_", True),
+        ("Code-Review", True),
+        ("[/code-review](x)", True),
+        ("code-reviewer", False),
+        ("code-reviews", False),
+        ("code-review-high", False),
+        ("pre-code-review", False),
+    ],
+)
+def test_code_review_mention_is_a_whole_word(code_repo: Path, text: str, expected: bool) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text(f"Resumo {text}. /security-review: nada.")
+    assert (gate(code_repo, PR).returncode == 0) is expected
+
+
 def test_summary_in_title_does_not_count(code_repo: Path) -> None:
     review_all(code_repo)
     (code_repo / "body.md").write_text("x")
