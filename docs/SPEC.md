@@ -1,6 +1,6 @@
 # be-my-ears — Especificação do Produto
 
-> Status: **v1.0 — aprovada** (2026-12-05).
+> Status: **v1.1 — aprovada** (2026-12-08).
 > Este documento é o contrato que os agentes recebem. Se algo não está aqui, não é requisito.
 
 ## 1. Problema
@@ -67,11 +67,17 @@ Toda mudança no pipeline deve reportar o delta de F1 nos dois cenários no PR.
 ### 5.3 Aceitação real (manual, pelo dono)
 Músicas de referência (áudio local, não versionado):
 
-| # | Música | Parte de teclado | Gabarito |
+| # | Música | Parte de teclado | Gabarito (vídeo) |
 |---|---|---|---|
-| R1 | Faith No More — *Falling to Pieces* | synth/órgão | a definir |
-| R2 | Van Halen — *Love Walks In* | pads/leads de synth | a definir |
-| R3–R5 | *a definir pelo dono* | | |
+| R1 | Faith No More — *Falling to Pieces* | synth/órgão | [Faith No More — Falling to Pieces (cover)](https://www.youtube.com/watch?v=hYNGzeudohc) |
+| R2 | Van Halen — *Love Walks In* | pads/leads de synth | [Van Halen — Love Walks In (cover)](https://www.youtube.com/watch?v=fst9xeyiv4k) |
+| R3 | Faith No More — *Evidence* | mix de piano e synth | [Faith No More — Evidence (cover)](https://www.youtube.com/watch?v=DVJjqqhjQGg) |
+| R4 | Bon Jovi — *Livin' on a Prayer* | maioria synth | [Bon Jovi — Livin' on a Prayer (cover)](https://www.youtube.com/watch?v=HLEzweOLDBo) |
+| R5 | Journey — *Don't Stop Believin'* | mix de piano e synth | [Journey — Don't Stop Believin' (cover)](https://www.youtube.com/watch?v=N2rdpyFg11A) |
+
+Os gabaritos em vídeo são covers de teclado: não cobrem necessariamente a música inteira, mas
+ficam bem próximos do original. Servem de referência visual e auditiva para a aceitação manual,
+não de gabarito nota a nota. O áudio dos vídeos e das músicas nunca entra no repo.
 
 Critério: o dono consegue reconhecer e tocar a parte de teclado a partir da tela,
 corrigindo no máximo pequenos erros. Avaliação registrada em `docs/retros/`.
@@ -100,6 +106,6 @@ Alternativas como Basic Pitch (agnóstico a instrumento) devem ser comparadas no
 | M5 | Iteração de qualidade guiada por eval + aceitação com R1–R5 |
 
 ## 8. Questões em aberto
-- R3–R5 e gabaritos (partitura/cifra/MIDI) das músicas de referência.
+- Gabarito nota a nota (partitura/cifra/MIDI) das músicas de referência, se for preciso além dos vídeos.
 - Qual stem usar quando o teclado está no "other" (ou separar em cascata).
 - Como tratar pads sustentados longos na partitura (legibilidade vs. fidelidade).
