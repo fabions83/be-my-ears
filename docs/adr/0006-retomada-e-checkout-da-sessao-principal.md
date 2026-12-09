@@ -1,6 +1,7 @@
 # ADR-0006: Retomada do `implementer` e checkout da sessão principal em dia
 
-- **Status:** aceita
+- **Status:** aceita (exceção do "worktree dedicado à issue", na decisão 1, retirada pela
+  ADR-0008)
 - **Data:** 2026-12-08
 - **Issue:** BME-13
 
@@ -22,7 +23,8 @@ worktree. Dois problemas apareceram:
 ## Decisão
 
 1. **Retomada.** A sessão principal chama o `implementer` com `isolation: "worktree"`
-   (salvo quando ela mesma já está num worktree dedicado à issue), nunca no checkout da
+   (salvo quando ela mesma já está num worktree dedicado à issue; exceção retirada pela
+   ADR-0008), nunca no checkout da
    `main`. Ela o retoma, de preferência, continuando o mesmo agente com `SendMessage` (mesmo
    worktree, mesmo contexto). Se não der, chama um `implementer` novo com os dados de
    retomada; se ele pedir, a sessão principal libera o worktree antigo com

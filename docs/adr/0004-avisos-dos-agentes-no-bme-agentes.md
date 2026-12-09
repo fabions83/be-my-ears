@@ -1,6 +1,7 @@
 # ADR-0004: Avisos dos agentes num canal próprio (`#bme-agentes`), com progresso
 
-- **Status:** aceita
+- **Status:** aceita (momentos e formato dos avisos do `implementer` substituídos pela
+  ADR-0009)
 - **Data:** 2026-12-08
 - **Issue:** BME-14
 

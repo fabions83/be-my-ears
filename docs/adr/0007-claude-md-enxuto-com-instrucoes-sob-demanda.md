@@ -1,0 +1,49 @@
+# ADR-0007: `CLAUDE.md` enxuto, com as regras do fluxo lidas sob demanda
+
+- **Status:** aceita
+- **Data:** 2026-12-08
+- **Issue:** BME-18
+
+## Contexto
+
+O `CLAUDE.md` chegou a 181 linhas com a BME-13 e a BME-15. Toda sessão e todo subagente o
+carregam inteiro, inclusive o `code-reviewer` e o `eval-runner`, que quase não usam o fluxo de
+agentes. A maior parte do texto era o passo a passo da issue até o PR (cerca de 90 linhas) e os
+avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em certos momentos.
+
+## Decisão
+
+1. O `CLAUDE.md` fica com o que todos precisam: o que é o projeto, o que ler antes de mudar
+   algo, comandos, convenções, segurança e privacidade, e a lista dos agentes. Do fluxo, ficam
+   poucas linhas com ponteiros que dizem **quando** ler cada arquivo.
+2. As regras do fluxo vão para arquivos lidos sob demanda:
+   - `.claude/agents/implementer.md`: o passo a passo da issue até o PR (branch, commits,
+     revisões, limite de rodadas, PR), lido por quem implementa.
+   - `docs/fluxo-agentes.md`: o que a sessão principal faz ao delegar e retomar (checkout em
+     dia, `isolation`, dados de retomada, `SendMessage`, liberar worktree), lido antes de
+     delegar e antes de retomar.
+   - `docs/avisos-slack.md`: as regras de aviso comuns a todos os agentes (canal, heredoc com
+     `'EOF'`, segredo no Keychain, conector só para leitura), lido antes de avisar ou de ler
+     uma resposta. Os momentos de aviso de cada agente ficam na definição dele.
+3. O conteúdo das regras não muda com a mudança de lugar, salvo as decisões das ADR-0008 e
+   ADR-0009, tomadas no mesmo PR.
+
+## Alternativas consideradas
+
+- **Manter tudo no `CLAUDE.md`** — cada subagente paga o custo de contexto de regras que não
+  usa, e o arquivo cresce a cada pendência do fluxo.
+- **Mover tudo para as definições dos agentes** — a sessão principal não é um agente com
+  definição própria; as regras dela precisam de um arquivo que ela leia.
+- **Usar `@` imports no `CLAUDE.md`** — o arquivo importado é carregado sempre, junto com o
+  `CLAUDE.md`, e não reduz o contexto.
+
+## Consequências
+
+- Subagentes como o `code-reviewer` e o `eval-runner` carregam um `CLAUDE.md` de umas 60
+  linhas.
+- Risco: uma instrução lida sob demanda pode não ser lida. O hook `review_gate.py` continua
+  barrando PR sem as revisões, e os ponteiros dizem quando ler. Vale conferir numa issue real
+  se o `implementer` e a sessão principal leem os arquivos nos momentos certos.
+- O `code-reviewer` passa a conferir também `docs/fluxo-agentes.md`, `docs/avisos-slack.md` e
+  as definições dos agentes.
+- Mudar onde ficam as regras do fluxo pede uma ADR nova.

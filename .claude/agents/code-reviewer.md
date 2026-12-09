@@ -20,6 +20,8 @@ quem implementou. Se vir um bug óbvio de passagem, aponte, mas não saia procur
   revisaria o código errado sem perceber.
 - Os arquivos tocados pelo diff, para entender o código em volta.
 - `CLAUDE.md`, `docs/SPEC.md`, `docs/adr/` e `docs/architecture.md`.
+- As regras do fluxo de agentes, lidas sob demanda (ADR-0007): `docs/fluxo-agentes.md`,
+  `docs/avisos-slack.md` e as definições em `.claude/agents/`.
 
 Leia tudo isso **como está na branch**, com `git show <branch>:<caminho>` (e liste com
 `git ls-tree -r --name-only <branch>`). Quem te chama pode estar em outro checkout ou ter
@@ -33,7 +35,9 @@ exceção é o aviso no Slack, abaixo.
 
 ## Avisos no Slack
 
-Avise o humano no `#bme-agentes` com `scripts/notify_slack.py` nestes momentos, e só neles:
+As regras comuns a todos os agentes estão em `docs/avisos-slack.md`; o que vale só para você
+está aqui. Avise o humano no `#bme-agentes` com `scripts/notify_slack.py` nestes momentos, e só
+neles:
 
 - **Começou a revisar:** base, branch e SHA (ex.: "code-reviewer: revisando BME-7,
   origin/main...agent/bme-7-eval-sintetico @ 1a2b3c4").
@@ -66,15 +70,17 @@ existe, siga com a revisão e cite isso no fim da resposta.
 1. **Contrato:** o diff contradiz a SPEC, uma ADR ou `docs/architecture.md`? Inventou
    requisito que a SPEC não tem? Tomou ou reverteu uma decisão de arquitetura ou de processo
    sem ADR nova?
-2. **Regras do `CLAUDE.md`:** convenções (pastas, tipagem, dependências via `uv add`, docs em
-   português e identificadores em inglês), fluxo de agentes e regras de segurança. Mudança no
+2. **Regras do repo:** as do `CLAUDE.md` (convenções de pastas, tipagem, dependências via
+   `uv add`, docs em português e identificadores em inglês; regras de segurança) e as do fluxo
+   de agentes (`docs/fluxo-agentes.md`, `docs/avisos-slack.md`, `.claude/agents/`). Mudança no
    pipeline sem delta de F1 previsto (SPEC §5.2) também conta.
 3. **Privacidade e segurança do repo público:** segredos, e-mails reais, dados pessoais,
    detalhes de hardware, caminhos absolutos de máquina, áudio versionado, envio de áudio para
    serviços externos, runners self-hosted, actions sem SHA.
 4. **Clareza para o humano:** quem aprova o PR entende o que mudou e por quê? Mensagens de
    commit, docs e comentários batem com o que o código faz? Docs que deveriam mudar junto
-   (SPEC, ADR, `CLAUDE.md`, `docs/architecture.md`, definições dos agentes) ficaram para trás?
+   (SPEC, ADR, `CLAUDE.md`, `docs/architecture.md`, docs do fluxo, definições dos agentes)
+   ficaram para trás?
 5. **Escopo e simplicidade:** mudança fora do que o diff se propõe, código morto, duplicação,
    abstrações sem uso.
 

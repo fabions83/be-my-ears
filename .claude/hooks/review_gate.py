@@ -6,8 +6,8 @@ atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /securi
 dispensado quando o diff só tem Markdown de documentação.
 
 O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
-(CLAUDE.md, passo 4 do fluxo), não deixa rastro que o hook consiga ler: quem a confere é o
-humano, pelo corpo do PR.
+(`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook consiga ler: quem
+a confere é o humano, pelo corpo do PR.
 
 Subcomandos (ligados em .claude/settings.json):
 

@@ -18,8 +18,8 @@ recusou); 2 = uso errado (mensagem vazia ou longa demais).
 O texto é escapado (`&`, `<`, `>`) antes do envio: menções como `<!channel>` não disparam.
 URLs soltas continuam virando link no Slack.
 
-Quando avisar está em CLAUDE.md ("Avisos no Slack"). Só usa a biblioteca padrão e roda com o
-`python3` do sistema (3.9+).
+As regras comuns estão em docs/avisos-slack.md; quando cada agente avisa, na definição dele
+(.claude/agents/). Só usa a biblioteca padrão e roda com o `python3` do sistema (3.9+).
 """
 
 from __future__ import annotations
