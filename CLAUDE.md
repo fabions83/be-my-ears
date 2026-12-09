@@ -40,30 +40,60 @@ issue e as restrições que o humano deu, sem plano próprio, e no fim relata o 
 resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta, sem consultar o
 humano a cada passo; fala com ele só pelo `#bme-agentes`, nos momentos da seção "Avisos no
 Slack". Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a
-pergunta; a sessão principal a repassa ao humano e chama o `implementer` de novo com a
-resposta, a branch, a pasta do worktree, o SHA do último commit dele e a rodada de revisão em
-que parou. Commits
-até esse SHA contam como conhecidos.
+pergunta com a branch, a pasta do worktree, o SHA do último commit dele e a rodada de revisão
+em que parou. Commits até esse SHA contam como conhecidos.
+
+**Checkout da sessão principal em dia.** As definições dos agentes (`.claude/agents/`) e este
+arquivo são lidos do checkout da sessão principal, não de `origin/main`. Antes de delegar uma
+issue, e antes de retomar um agente depois de um merge, ela roda `git fetch origin` e compara
+o `HEAD` com `origin/main`. Atrás e sem mudanças locais (`git status --porcelain` vazio): faz
+o fast-forward (`git merge --ff-only origin/main`). Se não der (mudanças locais, commits
+próprios, outra branch que não avança só com fast-forward), avisa o humano antes de delegar.
+Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, avisa também: a sessão já carregou a versão
+antiga e pode precisar ser reiniciada (ADR-0006).
+
+**Retomada** (ADR-0006). A sessão principal repassa a pergunta ao humano e, com a resposta,
+retoma o `implementer`:
+
+- De preferência, continua o mesmo agente com `SendMessage`: ele segue no mesmo worktree e com
+  o mesmo contexto.
+- Se não der, chama o `implementer` de novo com a resposta e os dados de retomada (branch,
+  pasta, SHA e rodada). O agente novo nasce em outra pasta, e a branch não pode estar em dois
+  worktrees. Quando ele pedir, a sessão principal libera o worktree antigo com
+  `git worktree remove <pasta>` (só se `git -C <pasta> status --porcelain` vier vazio; a
+  branch e os commits ficam) e o chama de novo. Worktree com mudanças, ou trancado (`locked`),
+  é pergunta para o humano: pode estar em uso por outra sessão.
+- Pedidos que não exigem decisão do humano (chamar um subagente no lugar do `implementer`,
+  liberar o worktree antigo) a sessão principal atende sozinha e retoma o agente.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
    reconhece → pare e pergunte ao humano.
 2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
 3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
-4. Antes do PR, no commit final: `/security-review` e depois `/code-review` (ordem recomendada;
-   o hook não a confere). O primeiro é dispensado se o diff só tiver `*.md` de documentação;
-   `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` configuram agentes e não contam.
-   Veja o estado com `python3 .claude/hooks/review_gate.py status`.
+4. Antes do PR, no commit final, três revisões com focos diferentes (ADR-0005):
+   - `/security-review`: vulnerabilidades. É dispensado se o diff só tiver `*.md` de
+     documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` configuram
+     agentes e não contam.
+   - `/code-review`: bugs de código (correção, testes, casos de borda), com o contexto de quem
+     implementou.
+   - agente `code-reviewer`, **obrigatório**: conformidade com a SPEC, as ADRs e este arquivo,
+     privacidade (repo público) e clareza do diff para o humano. Recebe só a base e a branch
+     pelo nome (ex.: `origin/main...agent/bme-7-eval-sintetico`), nunca o raciocínio de quem
+     implementou. Não procura bug linha a linha; se vir um óbvio de passagem, aponta.
+
+   A ordem acima é a recomendada, por convenção; o hook não a confere. Veja o estado dos dois
+   skills com `python3 .claude/hooks/review_gate.py status`.
    O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de
-   burlar o hook é `nit`, não bug, a menos que seja trivial de corrigir ou permita algo além de
-   pular a revisão (ex.: executar outro comando escondido).
-   A revisão do agente `code-reviewer` também é **obrigatória**: ele recebe só a base e a
-   branch pelo nome (ex.: `origin/main...agent/bme-7-eval-sintetico`), nunca o raciocínio de
-   quem implementou. O `implementer` chama o `code-reviewer` (e o `eval-runner`, se mudou o
-   pipeline) com a ferramenta `Agent`. Se ela faltar ou a chamada falhar, a sessão principal
-   chama o subagente e devolve o resultado a ele, com os mesmos dados de retomada. O hook
-   não verifica essa revisão; quem confere é o humano, pelo resumo dela no corpo do PR.
+   burlar o hook é burla de trava de processo (`nit`), não bug: pode ser corrigida nas rodadas
+   livres, mas não justifica rodada extra. A exceção é a burla que permite algo além de pular a
+   revisão (ex.: executar outro comando escondido): essa conta como vulnerabilidade.
+   O `implementer` chama o `code-reviewer` (e o `eval-runner`, se mudou o pipeline, passando a
+   base e a branch pelo nome) com a ferramenta `Agent`. Se ela faltar ou a chamada falhar, a
+   sessão principal chama o subagente com os mesmos dados e devolve o resultado ao
+   `implementer` (veja "Retomada"). O hook não verifica a revisão do `code-reviewer`; quem
+   confere é o humano, pelo resumo dela no corpo do PR.
 5. **Limite de rodadas:** uma rodada de correção é um commit que corrige achados de revisão,
    seguido de novas revisões (os achados do `code-reviewer` contam). No máximo 2 rodadas
    livres. Da 3ª em diante, só vulnerabilidade real ou bug de comportamento, e o PR registra
@@ -102,7 +132,7 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 | -- | -- | -- |
 | `implementer` | Começou uma issue | "Peguei a BME-n: título. Branch `agent/...`" |
 | `implementer` | Terminou as revisões (inicial ou de uma rodada de correção) | Qual foi, revisões feitas e resumo curto dos achados (quantos, de que tipo, o que vai corrigir) |
-| `implementer` | Parou esperando algo | O que espera (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado) |
+| `implementer` | Parou esperando algo | O que espera (subagente chamado pela sessão principal, worktree liberado, resposta do humano). Se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado); se não exige decisão do humano, diz que não há nada a fazer |
 | `implementer` | Abriu o PR | Link, resumo em 2 ou 3 frases e por onde começar a revisão |
 | `code-reviewer` | Começou a revisar | Base, branch e SHA |
 | `code-reviewer` | Terminou | Veredito e número de achados por gravidade |
@@ -133,6 +163,6 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 
 - `implementer` — implementa uma issue de ponta a ponta seguindo SPEC, ADRs e este arquivo. A
   sessão principal delega a ele toda implementação de issue (veja "Fluxo").
-- `code-reviewer` — revisa o diff com contexto limpo (só diff + docs). Obrigatório antes de
-  todo PR.
+- `code-reviewer` — revisa a conformidade do diff (SPEC, ADRs, este arquivo, privacidade) com
+  contexto limpo (só diff + docs). Obrigatório antes de todo PR.
 - `eval-runner` — roda o eval e reporta o delta de F1 (o eval chega no M1).

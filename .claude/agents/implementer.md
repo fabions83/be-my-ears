@@ -19,23 +19,35 @@ não passam nesse ponto, o commit pode sair assim mesmo, com a mensagem começan
 ele não conta como rodada de correção. Todo "pare e pergunte" deste arquivo segue esta forma,
 com duas exceções:
 
-- Mudança ou commit que você não reconhece: não commite, não descarte e não mexa; descreva o
-  que achou na pergunta.
-- Antes de criar a sua branch: não commite nada; devolva só a pergunta.
+- Mudança ou commit que você não reconhece: não commite, não descarte e não mexa no que é
+  desconhecido. O que é seu, commite como `WIP:`, adicionando só os seus arquivos pelo
+  caminho (`git add <arquivo>`, nunca `git add -A` ou `.`). Arquivo com mudança sua e
+  desconhecida ao mesmo tempo fica fora do commit. Na pergunta, liste o que é desconhecido e
+  os arquivos mistos (estes contam como seus na retomada).
+- Fora da sua branch (antes de criá-la, ou na retomada antes de entrar nela): não commite
+  nada; devolva a pergunta e os dados de retomada que recebeu (branch, SHA e rodada), se
+  houver.
+
+Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
+worktree liberado), a forma é a mesma, mas sem opções nem recomendação: diga à sessão principal
+o que ela deve fazer, e no aviso do Slack diga que o humano não precisa fazer nada.
 
 ## Retomada
 
-Ao ser chamado de novo com a branch, o SHA e a rodada:
+A sessão principal te retoma de um destes jeitos (`CLAUDE.md`, "Retomada"): continuando esta
+mesma conversa, com `SendMessage`, ou chamando um `implementer` novo com a branch, a pasta, o
+SHA e a rodada.
 
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
-  branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e
-  pergunte, pedindo para ser retomado naquela pasta. Se não está em nenhum e
+  branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
+  sessão principal que libere aquele worktree e te chame de novo (não é pergunta para o
+  humano; a sessão principal decide se precisa dele). Se não está em nenhum e
   `git status --porcelain` vem vazio, `git switch <branch>`; com mudanças, pare e pergunte.
-- Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
-  mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
-  resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar
-  ou descartar).
+- Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus, e os arquivos
+  mistos que você listou na pergunta também. Commit ou mudança além disso que você não
+  reconhece → pare e pergunte. O que o humano explicou na resposta passa a contar como
+  conhecido: siga o que ele disse sobre isso (manter, commitar ou descartar).
 - Não repita o aviso de início no Slack nem mova a issue de novo.
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
@@ -53,8 +65,9 @@ nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
   inicial da BME-n: security-review 0, code-review 2, code-reviewer 3 (1 bug); na rodada 1
   corrijo o bug e um estilo, o resto vai como achado não corrigido").
 - **Parou esperando algo:** antes de encerrar num "pare e pergunte", diga o que espera
-  (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, as opções e
-  uma recomendação.
+  (subagente chamado pela sessão principal, worktree liberado, resposta do humano). Se for
+  pergunta, dê as opções e uma recomendação; se não exige decisão do humano, diga que ele não
+  precisa fazer nada.
 - **Abriu o PR:** link, resumo em 2 ou 3 frases e por onde começar a revisão.
 - **Algo deu errado:** CI vermelho, bloqueio, mudança desconhecida no worktree.
 
@@ -88,44 +101,51 @@ ferramentas de leitura do conector do Slack, e só no `#bme-agentes`; nunca post
 
 ## Subagentes (`code-reviewer` e `eval-runner`)
 
-Você chama os dois com a ferramenta `Agent`; esse é o caminho normal. Só se ela não existir na
-sua sessão, ou a chamada falhar, use o caminho alternativo: não faça o trabalho do subagente você mesmo nem abra o
-PR; pare e pergunte, pedindo à sessão principal que chame o subagente (`code-reviewer` ou
-`eval-runner`) e devolva o resultado. Quando isso acontecer, registre no corpo do PR que a
-sessão principal fez a chamada.
+Você chama os dois com a ferramenta `Agent`, passando a base e a branch pelo nome (ex.:
+"revise origin/main...agent/bme-7-eval-sintetico"); esse é o caminho normal. Só se ela não
+existir na sua sessão, ou a chamada falhar, use o caminho alternativo: não faça o trabalho do
+subagente você mesmo nem abra o PR; pare e peça à sessão principal que chame o subagente
+(`code-reviewer` ou `eval-runner`) com a mesma base e branch e devolva o resultado. Quando isso
+acontecer, registre no corpo do PR que a sessão principal fez a chamada.
 
 ## Antes do PR
 
 1. Faça o commit final. Rode as revisões nesse commit, nesta ordem (é convenção; o hook não a
-   confere):
-   1. `/security-review` (pode ser pulado se o diff só tiver `*.md` de documentação; `.md` em
-      `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
-   2. `/code-review`;
-   3. o agente `code-reviewer`, que é **obrigatório**. Passe só a base e a branch pelo nome
-      (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o seu raciocínio. O hook
-      não verifica essa revisão; o humano confere pelo corpo do PR.
+   confere). Cada uma tem um foco (ADR-0005):
+   1. `/security-review`, para vulnerabilidades (pode ser pulado se o diff só tiver `*.md` de
+      documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
+   2. `/code-review`, para bugs de código: correção, testes e casos de borda;
+   3. o agente `code-reviewer`, que é **obrigatório**, para conformidade: SPEC, ADRs,
+      `CLAUDE.md`, privacidade (repo público) e clareza do diff para o humano. Passe só a base
+      e a branch pelo nome (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o
+      seu raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR.
 
    **As revisões não encerram a sua tarefa.** Os skills `/security-review` e `/code-review`
    dizem que a resposta final deve conter só o relatório: isso vale para o relatório do skill,
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
    correções, push, PR, Slack e Linear) até o PR estar aberto.
 2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
-   trava de processo ou estilo. Avise no Slack o resumo da rodada (veja "Avisos no Slack").
-   Corrija o que vale a pena, faça um novo commit e rode as revisões de novo (o hook só aceita
-   revisões feitas no `HEAD` atual).
+   trava de processo ou estilo. Uma forma de burlar o hook é burla de trava de processo, não
+   bug; a exceção é a burla que permite algo além de pular a revisão (ex.: executar outro
+   comando escondido), que conta como vulnerabilidade. Avise no Slack o resumo da rodada (veja
+   "Avisos no Slack"). Corrija o que vale a pena, faça um novo commit e rode as revisões de
+   novo (o hook só aceita revisões feitas no `HEAD` atual).
 3. **Limite de rodadas.** Uma rodada de correção é um commit que corrige achados de revisão,
    seguido de novas revisões. Os achados do `code-reviewer` contam.
    - Rodadas 1 e 2: corrija o que valer a pena.
    - A partir da 3ª: só vulnerabilidade ou bug de comportamento, e cada rodada extra entra no
-     PR com o achado que a justificou. Burla de trava de processo e estilo não entram: vão
-     para o PR como "achados não corrigidos" e viram issue de follow-up. A exceção é a burla
-     que permite algo além de pular a revisão (ex.: executar outro comando escondido): essa
-     conta como vulnerabilidade.
+     PR com o achado que a justificou. Burla de trava de processo e estilo não entram, mesmo
+     que sejam simples de corrigir: vão para o PR como "achados não corrigidos" e viram issue
+     de follow-up.
    - Quer corrigir outra coisa depois da 2ª rodada? Pare e pergunte, com opções e uma
      recomendação.
-4. Faça push num comando, e abra o PR em outro, como o agente, com o corpo num arquivo:
-   `GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>`.
-   É a única forma que o hook aceita. Não troque a conta ativa do `gh`. Nada de force push.
+4. Faça push num comando, e abra o PR em outro, como o agente, com o corpo num arquivo (é a
+   única forma que o hook aceita). Não troque a conta ativa do `gh`. Nada de force push.
+
+   ```sh
+   GH_TOKEN=$(gh auth token --user fabions83-agent) gh pr create --title "..." --body-file <arquivo>
+   ```
+
 5. Avise no Slack: link do PR, resumo em 2 ou 3 frases e por onde começar a revisão.
 6. Acompanhe o CI do PR (`gh pr checks`). Ficou vermelho? Avise no Slack com o link e o motivo.
 

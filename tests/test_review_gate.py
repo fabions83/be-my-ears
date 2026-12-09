@@ -188,12 +188,42 @@ def test_body_with_all_three_reviews_passes(code_repo: Path) -> None:
         ("code-reviews", False),
         ("code-review-high", False),
         ("pre-code-review", False),
+        ("code-reviewé", False),
+        ("ácode-review", False),
+        ("code-review2", False),
+        ("(code-review)", True),
     ],
 )
 def test_code_review_mention_is_a_whole_word(code_repo: Path, text: str, expected: bool) -> None:
     review_all(code_repo)
     (code_repo / "body.md").write_text(f"Resumo {text}. /security-review: nada.")
     assert (gate(code_repo, PR).returncode == 0) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("/security-review: nada", True),
+        ("_security-review_", True),
+        ("security-reviewer", False),
+        ("security-reviews", False),
+        ("security-reviewé", False),
+    ],
+)
+def test_security_review_mention_is_a_whole_word(
+    code_repo: Path, text: str, expected: bool
+) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text(f"Resumo /code-review: nada. {text}.")
+    assert (gate(code_repo, PR).returncode == 0) is expected
+
+
+def test_missing_mention_message_explains_whole_word(code_repo: Path) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text("Resumo /security-review: nada. code-reviewer: aprovar.")
+    result = gate(code_repo, PR)
+    assert result.returncode == 2
+    assert "palavra inteira" in result.stderr
 
 
 def test_summary_in_title_does_not_count(code_repo: Path) -> None:
