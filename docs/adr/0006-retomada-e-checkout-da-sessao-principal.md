@@ -30,10 +30,11 @@ worktree. Dois problemas apareceram:
    `SendMessage`, sem criar outro worktree. Ela só remove sem perguntar o worktree de agente
    (em `.claude/worktrees/`) informado nos dados de retomada, limpo e sem trava; qualquer
    outro é pergunta para o humano.
-2. **Pedidos sem decisão do humano.** Liberar um worktree ou chamar um subagente no lugar do
-   `implementer` não exigem decisão do humano. O `implementer` ainda avisa no `#bme-agentes`
-   que parou (ADR-0004), mas diz que o humano não precisa fazer nada, e a sessão principal
-   atende o pedido sozinha.
+2. **Pedidos sem decisão do humano.** Chamar um subagente no lugar do `implementer`, ou
+   liberar um worktree de agente nas condições da decisão 1, não exigem decisão do humano. O
+   `implementer` ainda avisa no `#bme-agentes` que parou (ADR-0004), mas diz que o humano não
+   precisa fazer nada, e a sessão principal atende o pedido sozinha. Liberar qualquer outro
+   worktree é pergunta para o humano.
 3. **Trabalho próprio diante de mudança desconhecida.** Se o desconhecido é uma mudança não
    commitada e fora do índice, o `implementer` commita o que é seu como `WIP:` (só os seus
    arquivos, adicionados e commitados pelo caminho) e deixa intacto o resto, para não

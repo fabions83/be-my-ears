@@ -74,7 +74,9 @@ retoma o `implementer`:
   `git -C <pasta> status --porcelain` vem vazio, sem trava (`locked`). Qualquer outro caso é
   pergunta para o humano: a pasta pode ser dele ou estar em uso por outra sessão.
 - Pedidos que não exigem decisão do humano (chamar um subagente no lugar do `implementer`,
-  liberar o worktree antigo) a sessão principal atende sozinha e retoma o agente.
+  liberar o worktree antigo quando as três condições acima valem) a sessão principal atende
+  sozinha e retoma o agente. Faltando alguma das condições, o pedido vai para o humano, mesmo
+  que o `implementer` tenha dito o contrário.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
@@ -143,7 +145,7 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 | -- | -- | -- |
 | `implementer` | Começou uma issue | "Peguei a BME-n: título. Branch `agent/...`" |
 | `implementer` | Terminou as revisões (inicial ou de uma rodada de correção) | Qual foi, revisões feitas e resumo curto dos achados (quantos, de que tipo, o que vai corrigir) |
-| `implementer` | Parou esperando algo | O que espera (subagente chamado pela sessão principal, worktree liberado, resposta do humano). Se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado); se não exige decisão do humano, diz que não há nada a fazer |
+| `implementer` | Parou esperando algo | O que espera (subagente chamado pela sessão principal, worktree de agente liberado, resposta do humano). Se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado); se não exige decisão do humano, diz que não há nada a fazer |
 | `implementer` | Abriu o PR | Link, resumo em 2 ou 3 frases e por onde começar a revisão |
 | `code-reviewer` | Começou a revisar | Base, branch e SHA |
 | `code-reviewer` | Terminou | Veredito e número de achados por gravidade |

@@ -32,8 +32,9 @@ com estas exceções:
   se houver.
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
-worktree liberado), a forma é a mesma, mas sem opções nem recomendação: diga à sessão principal
-o que ela deve fazer, e no aviso do Slack diga que o humano não precisa fazer nada.
+worktree de agente liberado nas três condições de "Retomada"), a forma é a mesma, mas sem
+opções nem recomendação: diga à sessão principal o que ela deve fazer, e no aviso do Slack
+diga que o humano não precisa fazer nada.
 
 ## Retomada
 
@@ -44,11 +45,13 @@ SHA e a rodada.
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
   branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
-  sessão principal que libere aquele worktree e te retome (com `SendMessage`). Não é pergunta para o
-  humano: a sessão principal só o remove sozinha se for o worktree de agente informado nos
-  dados de retomada, e pergunta ao humano nos outros casos (`CLAUDE.md`, "Retomada"). Se
-  não está em nenhum e `git status --porcelain` vem vazio, `git switch <branch>`; com
-  mudanças, pare e pergunte.
+  sessão principal que libere aquele worktree e te retome (com `SendMessage`). Antes, confira
+  as três condições do `CLAUDE.md` ("Retomada"): é a pasta dos dados de retomada, fica em
+  `.claude/worktrees/`, e está limpa (`git -C <pasta> status --porcelain` vazio) e sem trava
+  (sem linha `locked` para ela em `git worktree list --porcelain`). Valendo as três, não é
+  pergunta para o humano. Faltando alguma, é: pare e pergunte, com opções e uma
+  recomendação. Se não está em nenhum e `git status --porcelain` vem vazio,
+  `git switch <branch>`; com mudanças, pare e pergunte.
 - Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
   mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
   resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou
