@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Posta um aviso curto no #bme-dev do Slack, como o app "be-my-ears agente".
+"""Posta um aviso curto no #bme-agentes do Slack, como o app "be-my-ears agente".
 
 Uso (a mensagem vai pelo stdin, num heredoc com o delimitador entre aspas, para que aspas ou
 `$(...)` num título de issue nunca sejam interpretados pelo shell):
@@ -9,7 +9,7 @@ Uso (a mensagem vai pelo stdin, num heredoc com o delimitador entre aspas, para 
     EOF
 
 A URL do webhook do app é um segredo: fica no Keychain da máquina local (serviço
-`bme-slack-webhook`, conta = usuário atual) e nunca é impressa nem versionada.
+`bme-agentes-webhook`, conta = usuário atual) e nunca é impressa nem versionada.
 
 Saída: 0 = enviado, ou o segredo não existe (ex.: no CI, sem o comando `security`; o script só
 avisa no stderr, para não travar quem chamou); 1 = falhou (Keychain trancado, rede, Slack
@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 
-KEYCHAIN_SERVICE = "bme-slack-webhook"
+KEYCHAIN_SERVICE = "bme-agentes-webhook"
 KEYCHAIN_NOT_FOUND = 44  # código de saída do `security` quando o item não existe
 WEBHOOK_PREFIX = "https://hooks.slack.com/"
 MAX_CHARS = 3000

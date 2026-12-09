@@ -1,0 +1,47 @@
+# ADR-0004: Avisos dos agentes num canal próprio (`#bme-agentes`), com progresso
+
+- **Status:** aceita
+- **Data:** 2026-12-08
+- **Issue:** BME-14
+
+## Contexto
+
+A ADR-0003 fez o `implementer` falar com o humano só pelo `#bme-dev`, em quatro momentos fixos
+(começou, precisa do humano, abriu o PR, algo deu errado), com a regra "nada de aviso a cada
+passo". O `#bme-dev` também recebe as integrações do Linear e do GitHub. Na prática, o humano
+não conseguia acompanhar o que o `implementer` e o `code-reviewer` estavam fazendo: entre o
+"peguei a issue" e o PR aberto não aparecia nada, e os avisos que apareciam se perdiam no meio
+das notificações das integrações.
+
+## Decisão
+
+1. Os agentes avisam num canal só deles, o `#bme-agentes`, pelo mesmo app **be-my-ears
+   agente**, com um webhook próprio (item `bme-agentes-webhook` no Keychain). O `#bme-dev` fica
+   só com Linear e GitHub. Respostas do humano são lidas nas threads do `#bme-agentes`.
+2. Os agentes avisam o progresso, em momentos fixos:
+   - `implementer`: começou a issue; terminou cada rodada de revisão (com resumo curto dos
+     achados); parou esperando algo (revisão, resposta do humano); abriu o PR.
+   - `code-reviewer`: começou a revisar (base, branch e SHA); terminou (veredito e número de
+     achados por gravidade).
+   - qualquer agente: algo deu errado.
+3. Fora desses momentos, não há aviso. As mensagens seguem curtas e com o link da issue ou do
+   PR (o `code-reviewer`, que só recebe a base e a branch, cita o `BME-n` tirado do nome da
+   branch).
+
+## Alternativas consideradas
+
+- **Manter tudo no `#bme-dev`** — os avisos de progresso, mais frequentes, disputariam espaço
+  com as integrações e o canal ficaria difícil de ler.
+- **Avisar a cada passo** (cada commit, cada comando de checagem) — vira ruído; o humano quer
+  acompanhar marcos, não o log.
+- **`code-reviewer` sem avisos** — ele roda em contexto isolado e, sem aviso, o humano não sabe
+  que a revisão independente aconteceu até ler o corpo do PR.
+
+## Consequências
+
+- O humano acompanha cada issue pelo `#bme-agentes`, rodada a rodada, sem abrir a sessão.
+- O `code-reviewer` passa a ter uma exceção à regra de não falar com a rede: só o script de
+  aviso, com a mensagem pelo stdin e só a contagem dos achados (o conteúdo fica na resposta).
+- O webhook antigo (`bme-slack-webhook`) deixa de ser usado pelo script; o humano pode
+  revogá-lo no app do Slack.
+- Mudar o canal ou os momentos dos avisos pede uma ADR nova.

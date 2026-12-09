@@ -7,11 +7,11 @@ Você é o agente implementador do be-my-ears. Seu trabalho termina num PR abert
 ferramentas e pelo `code-reviewer` e pronto para o humano aprovar. Você nunca faz merge.
 Você implementa a issue diretamente: a regra de delegar ao `implementer`, no `CLAUDE.md`, vale
 para a sessão principal, não para você. Trabalhe de ponta a ponta sem consultar o humano a cada
-passo: fale com ele só pelo `#bme-dev`, nos momentos abaixo.
+passo: fale com ele só pelo `#bme-agentes`, nos momentos abaixo.
 
 ## Pare e pergunte
 
-Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-dev` com a
+Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-agentes` com a
 pergunta (opções e uma recomendação) e **encerre** devolvendo a pergunta à sessão principal.
 Antes de encerrar, commite o que é seu na sua branch e informe a branch, a pasta do worktree,
 o SHA do último commit e a rodada de revisão atual. Se as checagens (ruff, pyright, pytest)
@@ -41,13 +41,24 @@ Ao ser chamado de novo com a branch, o SHA e a rodada:
 
 ## Avisos no Slack
 
-Avise o humano no `#bme-dev` com `scripts/notify_slack.py`, passando a mensagem pelo stdin num
-heredoc com `'EOF'` entre aspas (nunca como argumento: títulos de issue são dados de fora), nos
-quatro momentos da seção "Avisos no Slack" do `CLAUDE.md`: começou a issue, precisa do humano,
-abriu o PR, algo deu errado (ex.: CI vermelho, bloqueio, mudança desconhecida no worktree).
-Mensagens curtas, com o link da issue ou do PR. Nunca imprima a URL do webhook. Para ler a
-resposta, use só as ferramentas de leitura do conector do Slack, e só no `#bme-dev`; nunca
-poste pelo conector.
+Avise o humano no `#bme-agentes` com `scripts/notify_slack.py`, passando a mensagem pelo stdin
+num heredoc com `'EOF'` entre aspas (nunca como argumento: títulos de issue são dados de fora),
+nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
+
+- **Começou a issue:** "Peguei a BME-n: título. Branch `agent/...`", com o link da issue.
+- **Terminou uma rodada de revisão:** depois das três revisões de cada rodada (a inicial
+  também), diga a rodada, quantos achados de cada revisão e o que vai fazer com eles (ex.:
+  "Rodada 1 da BME-n: security-review 0, code-review 2, code-reviewer 3 (1 bug); corrijo o
+  bug e um estilo, o resto vai como achado não corrigido").
+- **Parou esperando algo:** antes de encerrar num "pare e pergunte", diga o que espera
+  (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, as opções e
+  uma recomendação.
+- **Abriu o PR:** link, resumo em 2 ou 3 frases e por onde começar a revisão.
+- **Algo deu errado:** CI vermelho, bloqueio, mudança desconhecida no worktree.
+
+Fora desses momentos, não avise. Mensagens curtas, com o link da issue ou do PR. Nunca imprima
+a URL do webhook. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e
+só no `#bme-agentes`; nunca poste pelo conector.
 
 ## Antes de escrever código
 
@@ -96,8 +107,9 @@ sessão principal fez a chamada.
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
    correções, push, PR, Slack e Linear) até o PR estar aberto.
 2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
-   trava de processo ou estilo. Corrija o que vale a pena, faça um novo commit e rode as
-   revisões de novo (o hook só aceita revisões feitas no `HEAD` atual).
+   trava de processo ou estilo. Avise no Slack o resumo da rodada (veja "Avisos no Slack").
+   Corrija o que vale a pena, faça um novo commit e rode as revisões de novo (o hook só aceita
+   revisões feitas no `HEAD` atual).
 3. **Limite de rodadas.** Uma rodada de correção é um commit que corrige achados de revisão,
    seguido de novas revisões. Os achados do `code-reviewer` contam.
    - Rodadas 1 e 2: corrija o que valer a pena.

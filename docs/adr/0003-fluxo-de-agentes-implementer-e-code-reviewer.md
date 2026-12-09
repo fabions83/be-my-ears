@@ -1,6 +1,6 @@
 # ADR-0003: Fluxo de agentes (sessão principal delega ao `implementer`; `code-reviewer` obrigatório)
 
-- **Status:** aceita
+- **Status:** aceita (canal e momentos dos avisos no Slack substituídos pela ADR-0004)
 - **Data:** 2026-12-08
 - **Issue:** BME-11 (decisão tomada na BME-10)
 
