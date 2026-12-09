@@ -17,16 +17,18 @@ Antes de encerrar, commite o que é seu na sua branch e informe a branch, a past
 o SHA do último commit e a rodada de revisão atual. Se as checagens (ruff, pyright, pytest)
 não passam nesse ponto, o commit pode sair assim mesmo, com a mensagem começando por `WIP:`;
 ele não conta como rodada de correção. Todo "pare e pergunte" deste arquivo segue esta forma,
-com duas exceções:
+com estas exceções:
 
-- Mudança ou commit que você não reconhece: não commite, não descarte e não mexa no que é
-  desconhecido. O que é seu, commite como `WIP:`, adicionando só os seus arquivos pelo
-  caminho (`git add <arquivo>`, nunca `git add -A` ou `.`). Arquivo com mudança sua e
-  desconhecida ao mesmo tempo fica fora do commit. Na pergunta, liste o que é desconhecido e
-  os arquivos mistos (estes contam como seus na retomada).
+- Mudança que você não reconhece, ainda não commitada: não descarte e não mexa nela. Se
+  nada desconhecido estiver no índice (`git diff --cached --name-only` só com arquivos seus),
+  commite o que é seu como `WIP:`, só pelo caminho: `git commit -m "WIP: ..." -- <arquivos>`
+  (nunca `git add -A` ou `.`). Arquivo com mudança sua e desconhecida ao mesmo tempo fica
+  fora do commit e entra na pergunta junto com o desconhecido: o humano decide sobre ele.
+- Commit que você não reconhece, ou algo desconhecido já no índice: não commite nada. Informe
+  como SHA o do seu último commit, e não o `HEAD`, e liste os commits desconhecidos.
 - Fora da sua branch (antes de criá-la, ou na retomada antes de entrar nela): não commite
-  nada; devolva a pergunta e os dados de retomada que recebeu (branch, SHA e rodada), se
-  houver.
+  nada; devolva a pergunta e os dados de retomada que recebeu (branch, pasta, SHA e rodada),
+  se houver.
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
 worktree liberado), a forma é a mesma, mas sem opções nem recomendação: diga à sessão principal
@@ -44,10 +46,10 @@ SHA e a rodada.
   sessão principal que libere aquele worktree e te chame de novo (não é pergunta para o
   humano; a sessão principal decide se precisa dele). Se não está em nenhum e
   `git status --porcelain` vem vazio, `git switch <branch>`; com mudanças, pare e pergunte.
-- Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus, e os arquivos
-  mistos que você listou na pergunta também. Commit ou mudança além disso que você não
-  reconhece → pare e pergunte. O que o humano explicou na resposta passa a contar como
-  conhecido: siga o que ele disse sobre isso (manter, commitar ou descartar).
+- Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
+  mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
+  resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou
+  descartar).
 - Não repita o aviso de início no Slack nem mova a issue de novo.
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 

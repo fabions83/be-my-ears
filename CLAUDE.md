@@ -46,9 +46,10 @@ em que parou. Commits até esse SHA contam como conhecidos.
 **Checkout da sessão principal em dia.** As definições dos agentes (`.claude/agents/`) e este
 arquivo são lidos do checkout da sessão principal, não de `origin/main`. Antes de delegar uma
 issue, e antes de retomar um agente depois de um merge, ela roda `git fetch origin` e compara
-o `HEAD` com `origin/main`. Atrás e sem mudanças locais (`git status --porcelain` vazio): faz
-o fast-forward (`git merge --ff-only origin/main`). Se não der (mudanças locais, commits
-próprios, outra branch que não avança só com fast-forward), avisa o humano antes de delegar.
+o `HEAD` com `origin/main`. Na `main`, atrás e sem mudanças locais (`git status --porcelain`
+vazio): faz o fast-forward (`git merge --ff-only origin/main`). Em qualquer outro caso (outra
+branch, mudanças locais, commits próprios), não mexe no checkout e avisa o humano antes de
+delegar: avançar outra branch mudaria o `HEAD` que um agente espera encontrar.
 Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, avisa também: a sessão já carregou a versão
 antiga e pode precisar ser reiniciada (ADR-0006).
 

@@ -18,13 +18,16 @@ seção "Comandos", e `uv run bme-eval run --help` para os transcritores registr
    checkout.
 2. Descubra qual transcritor a mudança afeta (padrão: o que o pipeline usa; `oracle` só valida o
    harness e sempre dá F1 = 1,0).
-3. Rode a branch e a base, cada uma num worktree temporário destacado
-   (`git worktree add --detach <dir-temporário> <ref>`), para não mexer na árvore de trabalho
+3. A base do delta é o ponto em que a branch saiu dela: `git merge-base <base> <branch>`.
+   Assim o delta mede só a mudança da branch, e não commits que entraram na base depois.
+4. Rode a branch e a base, cada uma num worktree temporário destacado
+   (`git worktree add --detach <dir-temporário> <sha>`), para não mexer na árvore de trabalho
    de ninguém. Passe `--output` num diretório temporário e `--data-dir` apontando para o
-   `data/cache/eval` da pasta onde você foi chamado, para não baixar tudo de novo. Remova os
-   worktrees no fim (`git worktree remove <dir-temporário>`).
-4. Se a base ainda não tem o transcritor (ex.: candidato novo), reporte só a branch e diga isso.
-5. Compare os campos `summary.A.all.f1` e `summary.B.all.f1` dos dois JSONs; confira que
+   `data/cache/eval` do checkout principal (a primeira linha de `git worktree list`), que não
+   é apagado junto com worktrees de agentes. Remova os worktrees temporários no fim
+   (`git worktree remove <dir-temporário>`).
+5. Se a base ainda não tem o transcritor (ex.: candidato novo), reporte só a branch e diga isso.
+6. Compare os campos `summary.A.all.f1` e `summary.B.all.f1` dos dois JSONs; confira que
    `context.manifest_version` e `context.fluidsynth` são iguais nos dois lados (SPEC §4).
 
 ## Métrica

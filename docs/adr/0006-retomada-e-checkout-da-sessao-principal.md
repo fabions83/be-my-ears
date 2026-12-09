@@ -30,12 +30,16 @@ worktree. Dois problemas apareceram:
    `implementer` não exigem decisão do humano. O `implementer` ainda avisa no `#bme-agentes`
    que parou (ADR-0004), mas diz que o humano não precisa fazer nada, e a sessão principal
    atende o pedido sozinha.
-3. **Trabalho próprio diante de mudança desconhecida.** O `implementer` commita o que é seu
-   como `WIP:` (só os seus arquivos, pelo caminho) e deixa intacto só o que é desconhecido, para
-   não confundir o próprio trabalho com o desconhecido na retomada.
+3. **Trabalho próprio diante de mudança desconhecida.** Se o desconhecido é uma mudança não
+   commitada e fora do índice, o `implementer` commita o que é seu como `WIP:` (só os seus
+   arquivos, pelo caminho) e deixa intacto o resto, para não confundir o próprio trabalho com
+   o desconhecido na retomada. Arquivo misto fica de fora e vai para o humano decidir. Se o
+   desconhecido é um commit, ou já está no índice, ele não commita nada e informa o SHA do
+   último commit seu, para que o desconhecido não passe a contar como dele.
 4. **Checkout em dia.** Antes de delegar uma issue, e antes de retomar um agente depois de um
    merge, a sessão principal roda `git fetch origin` e compara o `HEAD` com `origin/main`.
-   Atrás e sem mudanças locais, faz fast-forward; se não der, avisa o humano antes de delegar.
+   Na `main`, atrás e sem mudanças locais, faz fast-forward. Em outra branch, ou com mudanças,
+   não mexe no checkout e avisa o humano antes de delegar.
    Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, também avisa: a sessão já carregou a
    versão antiga e pode precisar ser reiniciada.
 

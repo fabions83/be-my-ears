@@ -1,7 +1,7 @@
-# ADR-0003: Fluxo de agentes (`implementer` faz a issue; `code-reviewer` obrigatório)
+# ADR-0003: Fluxo de agentes (sessão principal delega ao `implementer`; `code-reviewer` obrigatório)
 
-- **Status:** aceita (avisos no Slack substituídos pela ADR-0004; foco das revisões
-  complementado pela ADR-0005; retomada e checkout da sessão principal pela ADR-0006)
+- **Status:** aceita (avisos no Slack substituídos pela ADR-0004; foco das revisões e a
+  frase sobre a ordem delas, pela ADR-0005; retomada, pela ADR-0006)
 - **Data:** 2026-12-08
 - **Issue:** BME-11 (decisão tomada na BME-10)
 
@@ -29,9 +29,9 @@ raciocínio de quem implementou.
 3. O `implementer` chama o `code-reviewer` e o `eval-runner` com a ferramenta `Agent`. Se ela
    faltar ou a chamada falhar, a sessão principal faz a chamada e devolve o resultado; isso é
    exceção e fica registrado no PR.
-4. No máximo 2 rodadas livres de correção (`CLAUDE.md`, passo 5 do fluxo). A ordem em que as
-   revisões rodam não faz parte desta decisão: é convenção do `CLAUDE.md`, e o hook não a
-   confere.
+4. Ordem das revisões por convenção: `/security-review`, `/code-review`, `code-reviewer`. Pode
+   ser trocada sem ADR nova; o hook não a confere. No máximo 2 rodadas livres de correção
+   (CLAUDE.md, passo 5 do fluxo).
 
 ## Alternativas consideradas
 

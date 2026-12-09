@@ -27,6 +27,11 @@ O `code-reviewer` não procura mais bug de código linha a linha. Se vir um bug 
 passagem, ele aponta, mas esse não é o objetivo dele. O `/security-review` não muda: continua
 focado em vulnerabilidades. Esta ADR complementa a ADR-0003 e não a substitui.
 
+A ordem recomendada das revisões (`/security-review`, `/code-review`, `code-reviewer`) é
+convenção do `CLAUDE.md`, e o hook não a confere. Esta ADR substitui a frase da ADR-0003
+(decisão 4) que dizia que a ordem "pode ser trocada sem ADR nova": como qualquer decisão de
+processo, mudar a ordem pede ADR nova.
+
 ## Alternativas consideradas
 
 - **Manter as duas caçando bugs** — achados repetidos e rodadas de correção gastas no mesmo
