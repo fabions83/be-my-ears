@@ -67,7 +67,7 @@ Toda mudança no pipeline deve reportar o delta de F1 nos dois cenários no PR.
 ### 5.3 Aceitação real (manual, pelo dono)
 Músicas de referência (áudio local, não versionado):
 
-| # | Música | Parte de teclado | Gabarito |
+| # | Música | Parte de teclado | Gabarito (vídeo) |
 |---|---|---|---|
 | R1 | Faith No More — *Falling to Pieces* | synth/órgão | [vídeo](https://www.youtube.com/watch?v=hYNGzeudohc) |
 | R2 | Van Halen — *Love Walks In* | pads/leads de synth | [vídeo](https://www.youtube.com/watch?v=fst9xeyiv4k) |
@@ -75,7 +75,7 @@ Músicas de referência (áudio local, não versionado):
 | R4 | Bon Jovi — *Livin' on a Prayer* | *a confirmar pelo dono* | [vídeo](https://www.youtube.com/watch?v=HLEzweOLDBo) |
 | R5 | Journey — *Don't Stop Believin'* | *a confirmar pelo dono* | [vídeo](https://www.youtube.com/watch?v=N2rdpyFg11A) |
 
-Os gabaritos são vídeos de covers de teclado: não cobrem necessariamente a música inteira, mas
+Os gabaritos em vídeo são covers de teclado: não cobrem necessariamente a música inteira, mas
 ficam bem próximos do original. Servem de referência visual e auditiva para a aceitação manual,
 não de gabarito nota a nota. O áudio dos vídeos e das músicas nunca entra no repo.
 
