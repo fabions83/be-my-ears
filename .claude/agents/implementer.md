@@ -21,9 +21,10 @@ com estas exceções:
 
 - Mudança que você não reconhece, ainda não commitada: não descarte e não mexa nela. Se
   nada desconhecido estiver no índice (`git diff --cached --name-only` só com arquivos seus),
-  commite o que é seu como `WIP:`, só pelo caminho: `git commit -m "WIP: ..." -- <arquivos>`
-  (nunca `git add -A` ou `.`). Arquivo com mudança sua e desconhecida ao mesmo tempo fica
-  fora do commit e entra na pergunta junto com o desconhecido: o humano decide sobre ele.
+  commite o que é seu como `WIP:`, só pelo caminho: `git add -- <arquivos>` (necessário para
+  arquivo novo) e `git commit -m "WIP: ..." -- <arquivos>`, nunca `git add -A` ou `.`.
+  Arquivo com mudança sua e desconhecida ao mesmo tempo fica fora do commit e entra na
+  pergunta junto com o desconhecido: o humano decide sobre ele.
 - Commit que você não reconhece, ou algo desconhecido já no índice: não commite nada. Informe
   como SHA o do seu último commit, e não o `HEAD`, e liste os commits desconhecidos.
 - Fora da sua branch (antes de criá-la, ou na retomada antes de entrar nela): não commite
@@ -43,9 +44,11 @@ SHA e a rodada.
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
   branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
-  sessão principal que libere aquele worktree e te chame de novo (não é pergunta para o
-  humano; a sessão principal decide se precisa dele). Se não está em nenhum e
-  `git status --porcelain` vem vazio, `git switch <branch>`; com mudanças, pare e pergunte.
+  sessão principal que libere aquele worktree e te chame de novo. Não é pergunta para o
+  humano: a sessão principal só o remove sozinha se for o worktree de agente informado nos
+  dados de retomada, e pergunta ao humano nos outros casos (`CLAUDE.md`, "Retomada"). Se
+  não está em nenhum e `git status --porcelain` vem vazio, `git switch <branch>`; com
+  mudanças, pare e pergunte.
 - Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
   mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
   resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou

@@ -43,13 +43,19 @@ Slack". Se precisar de uma resposta para seguir, ele avisa no Slack e encerra de
 pergunta com a branch, a pasta do worktree, o SHA do último commit dele e a rodada de revisão
 em que parou. Commits até esse SHA contam como conhecidos.
 
+A sessão principal chama o `implementer` com `isolation: "worktree"`, para ele trabalhar num
+worktree próprio (em `.claude/worktrees/`), nunca no checkout da `main`. A exceção é quando
+a própria sessão principal já está num worktree dedicado à issue, que não é o da `main`: aí
+ela pode chamá-lo sem `isolation`, e ele trabalha nessa pasta.
+
 **Checkout da sessão principal em dia.** As definições dos agentes (`.claude/agents/`) e este
 arquivo são lidos do checkout da sessão principal, não de `origin/main`. Antes de delegar uma
 issue, e antes de retomar um agente depois de um merge, ela roda `git fetch origin` e compara
-o `HEAD` com `origin/main`. Na `main`, atrás e sem mudanças locais (`git status --porcelain`
-vazio): faz o fast-forward (`git merge --ff-only origin/main`). Em qualquer outro caso (outra
-branch, mudanças locais, commits próprios), não mexe no checkout e avisa o humano antes de
-delegar: avançar outra branch mudaria o `HEAD` que um agente espera encontrar.
+o `HEAD` com `origin/main`. Igual: segue sem aviso. Na `main`, atrás e sem mudanças locais
+(`git status --porcelain` vazio): faz o fast-forward (`git merge --ff-only origin/main`) e
+segue. Em qualquer outro caso (outra branch, mudanças locais, commits na `main` que não estão
+em `origin/main`), não mexe no checkout e avisa o humano antes de delegar: avançar outra
+branch mudaria o `HEAD` que um agente espera encontrar.
 Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, avisa também: a sessão já carregou a versão
 antiga e pode precisar ser reiniciada (ADR-0006).
 
@@ -58,12 +64,14 @@ retoma o `implementer`:
 
 - De preferência, continua o mesmo agente com `SendMessage`: ele segue no mesmo worktree e com
   o mesmo contexto.
-- Se não der, chama o `implementer` de novo com a resposta e os dados de retomada (branch,
-  pasta, SHA e rodada). O agente novo nasce em outra pasta, e a branch não pode estar em dois
-  worktrees. Quando ele pedir, a sessão principal libera o worktree antigo com
-  `git worktree remove <pasta>` (só se `git -C <pasta> status --porcelain` vier vazio; a
-  branch e os commits ficam) e o chama de novo. Worktree com mudanças, ou trancado (`locked`),
-  é pergunta para o humano: pode estar em uso por outra sessão.
+- Se não der, chama o `implementer` de novo (com `isolation: "worktree"`) com a resposta e
+  os dados de retomada (branch, pasta, SHA e rodada). O agente novo nasce em outra pasta, e a
+  branch não pode estar em dois worktrees. Quando ele pedir, a sessão principal libera o
+  worktree antigo com `git worktree remove <pasta>` (a branch e os commits ficam) e o chama de
+  novo, mas só sem perguntar se as três condições valem: a pasta é a que o `implementer`
+  informou nos dados de retomada; fica em `.claude/worktrees/` (criada por `isolation`); e
+  `git -C <pasta> status --porcelain` vem vazio, sem trava (`locked`). Qualquer outro caso é
+  pergunta para o humano: a pasta pode ser dele ou estar em uso por outra sessão.
 - Pedidos que não exigem decisão do humano (chamar um subagente no lugar do `implementer`,
   liberar o worktree antigo) a sessão principal atende sozinha e retoma o agente.
 
@@ -83,7 +91,8 @@ retoma o `implementer`:
      pelo nome (ex.: `origin/main...agent/bme-7-eval-sintetico`), nunca o raciocínio de quem
      implementou. Não procura bug linha a linha; se vir um óbvio de passagem, aponta.
 
-   A ordem acima é a recomendada, por convenção; o hook não a confere. Veja o estado dos dois
+   A ordem acima é a recomendada, por convenção; o hook não a confere, e mudá-la pede ADR
+   nova (ADR-0005). Veja o estado dos dois
    skills com `python3 .claude/hooks/review_gate.py status`.
    O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de

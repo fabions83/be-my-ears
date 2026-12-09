@@ -32,6 +32,13 @@ convenção do `CLAUDE.md`, e o hook não a confere. Esta ADR substitui a frase 
 (decisão 4) que dizia que a ordem "pode ser trocada sem ADR nova": como qualquer decisão de
 processo, mudar a ordem pede ADR nova.
 
+Classificação de burla do hook: uma forma de burlar o `review_gate.py` apontada numa revisão é
+burla de trava de processo (`nit`), não bug. Pode ser corrigida nas rodadas livres, mas não
+justifica rodada extra, mesmo que seja simples. Isso substitui a exceção anterior do
+`CLAUDE.md` ("a menos que seja trivial de corrigir"), que conflitava com o limite de rodadas
+do `implementer.md`. A burla que permite algo além de pular a revisão continua contando como
+vulnerabilidade.
+
 ## Alternativas consideradas
 
 - **Manter as duas caçando bugs** — achados repetidos e rodadas de correção gastas no mesmo

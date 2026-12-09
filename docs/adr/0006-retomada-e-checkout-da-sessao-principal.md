@@ -21,25 +21,30 @@ worktree. Dois problemas apareceram:
 
 ## Decisão
 
-1. **Retomada.** A sessão principal retoma o `implementer`, de preferência, continuando o
-   mesmo agente com `SendMessage` (mesmo worktree, mesmo contexto). Se não der, chama um
-   `implementer` novo com os dados de retomada; se ele pedir, a sessão principal libera o
-   worktree antigo com `git worktree remove` (só com o worktree limpo: a branch e os commits
-   ficam) e o chama de novo. Worktree com mudanças ou trancado é pergunta para o humano.
+1. **Retomada.** A sessão principal chama o `implementer` com `isolation: "worktree"`
+   (salvo quando ela mesma já está num worktree dedicado à issue), nunca no checkout da
+   `main`. Ela o retoma, de preferência, continuando o mesmo agente com `SendMessage` (mesmo
+   worktree, mesmo contexto). Se não der, chama um `implementer` novo com os dados de
+   retomada; se ele pedir, a sessão principal libera o worktree antigo com
+   `git worktree remove` (a branch e os commits ficam) e o chama de novo. Ela só remove sem
+   perguntar o worktree de agente (em `.claude/worktrees/`) informado nos dados de retomada,
+   limpo e sem trava; qualquer outro é pergunta para o humano.
 2. **Pedidos sem decisão do humano.** Liberar um worktree ou chamar um subagente no lugar do
    `implementer` não exigem decisão do humano. O `implementer` ainda avisa no `#bme-agentes`
    que parou (ADR-0004), mas diz que o humano não precisa fazer nada, e a sessão principal
    atende o pedido sozinha.
 3. **Trabalho próprio diante de mudança desconhecida.** Se o desconhecido é uma mudança não
    commitada e fora do índice, o `implementer` commita o que é seu como `WIP:` (só os seus
-   arquivos, pelo caminho) e deixa intacto o resto, para não confundir o próprio trabalho com
-   o desconhecido na retomada. Arquivo misto fica de fora e vai para o humano decidir. Se o
-   desconhecido é um commit, ou já está no índice, ele não commita nada e informa o SHA do
-   último commit seu, para que o desconhecido não passe a contar como dele.
+   arquivos, adicionados e commitados pelo caminho) e deixa intacto o resto, para não
+   confundir o próprio trabalho com o desconhecido na retomada. Arquivo misto fica de fora e
+   vai para o humano decidir. Se o desconhecido é um commit, ou já está no índice, ele não
+   commita nada e informa o SHA do último commit seu, para que o desconhecido não passe a
+   contar como dele.
 4. **Checkout em dia.** Antes de delegar uma issue, e antes de retomar um agente depois de um
    merge, a sessão principal roda `git fetch origin` e compara o `HEAD` com `origin/main`.
-   Na `main`, atrás e sem mudanças locais, faz fast-forward. Em outra branch, ou com mudanças,
-   não mexe no checkout e avisa o humano antes de delegar.
+   Em dia, segue. Na `main`, atrás e sem mudanças locais, faz fast-forward. Em qualquer outro
+   caso (outra branch, mudanças locais, commits na `main` fora de `origin/main`), não mexe no
+   checkout e avisa o humano antes de delegar.
    Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, também avisa: a sessão já carregou a
    versão antiga e pode precisar ser reiniciada.
 
