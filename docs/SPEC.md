@@ -1,6 +1,6 @@
 # be-my-ears — Especificação do Produto
 
-> Status: **v1.0 — aprovada** (2026-12-05).
+> Status: **v1.1 — aprovada** (2026-12-08).
 > Este documento é o contrato que os agentes recebem. Se algo não está aqui, não é requisito.
 
 ## 1. Problema
@@ -69,11 +69,11 @@ Músicas de referência (áudio local, não versionado):
 
 | # | Música | Parte de teclado | Gabarito (vídeo) |
 |---|---|---|---|
-| R1 | Faith No More — *Falling to Pieces* | synth/órgão | [vídeo](https://www.youtube.com/watch?v=hYNGzeudohc) |
-| R2 | Van Halen — *Love Walks In* | pads/leads de synth | [vídeo](https://www.youtube.com/watch?v=fst9xeyiv4k) |
-| R3 | Faith No More — *Evidence* | mix de piano e synth | [vídeo](https://www.youtube.com/watch?v=DVJjqqhjQGg) |
-| R4 | Bon Jovi — *Livin' on a Prayer* | maioria synth | [vídeo](https://www.youtube.com/watch?v=HLEzweOLDBo) |
-| R5 | Journey — *Don't Stop Believin'* | mix de piano e synth | [vídeo](https://www.youtube.com/watch?v=N2rdpyFg11A) |
+| R1 | Faith No More — *Falling to Pieces* | synth/órgão | [Faith No More — Falling to Pieces (cover)](https://www.youtube.com/watch?v=hYNGzeudohc) |
+| R2 | Van Halen — *Love Walks In* | pads/leads de synth | [Van Halen — Love Walks In (cover)](https://www.youtube.com/watch?v=fst9xeyiv4k) |
+| R3 | Faith No More — *Evidence* | mix de piano e synth | [Faith No More — Evidence (cover)](https://www.youtube.com/watch?v=DVJjqqhjQGg) |
+| R4 | Bon Jovi — *Livin' on a Prayer* | maioria synth | [Bon Jovi — Livin' on a Prayer (cover)](https://www.youtube.com/watch?v=HLEzweOLDBo) |
+| R5 | Journey — *Don't Stop Believin'* | mix de piano e synth | [Journey — Don't Stop Believin' (cover)](https://www.youtube.com/watch?v=N2rdpyFg11A) |
 
 Os gabaritos em vídeo são covers de teclado: não cobrem necessariamente a música inteira, mas
 ficam bem próximos do original. Servem de referência visual e auditiva para a aceitação manual,
