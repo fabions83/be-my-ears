@@ -41,8 +41,8 @@ resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta, s
 humano a cada passo; fala com ele só pelo `#bme-dev`, nos momentos da seção "Avisos no Slack".
 Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a pergunta; a
 sessão principal a repassa ao humano e chama o `implementer` de novo com a resposta, a branch,
-o SHA do último commit dele e a rodada de revisão em que parou. Commits até esse SHA contam
-como conhecidos.
+a pasta do worktree, o SHA do último commit dele e a rodada de revisão em que parou. Commits
+até esse SHA contam como conhecidos.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
    Ao começar ou retomar, confira `git status` e `git log`: commit ou mudança que você não
@@ -52,8 +52,7 @@ como conhecidos.
 4. Antes do PR, no commit final: `/security-review` e depois `/code-review` (ordem recomendada;
    o hook não a confere). O primeiro é dispensado se o diff só tiver `*.md` de documentação;
    `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` configuram agentes e não contam.
-   Veja o estado com
-   `python3 .claude/hooks/review_gate.py status`.
+   Veja o estado com `python3 .claude/hooks/review_gate.py status`.
    O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de
    burlar o hook é `nit`, não bug, a menos que seja trivial de corrigir ou permita algo além de
@@ -61,8 +60,8 @@ como conhecidos.
    A revisão do agente `code-reviewer` também é **obrigatória**: ele recebe só a base e a
    branch pelo nome (ex.: `origin/main...agent/bme-7-eval-sintetico`), nunca o raciocínio de
    quem implementou. O `implementer` chama o `code-reviewer` (e o `eval-runner`, se mudou o
-   pipeline) com a ferramenta `Agent`. Só se ela faltar, a sessão principal chama o subagente
-   e devolve o resultado a ele, com os mesmos dados de retomada (branch, SHA e rodada). O hook
+   pipeline) com a ferramenta `Agent`. Se ela faltar ou a chamada falhar, a sessão principal
+   chama o subagente e devolve o resultado a ele, com os mesmos dados de retomada. O hook
    não verifica essa revisão; quem confere é o humano, pelo resumo dela no corpo do PR.
 5. **Limite de rodadas:** uma rodada de correção é um commit que corrige achados de revisão,
    seguido de novas revisões (os achados do `code-reviewer` contam). No máximo 2 rodadas

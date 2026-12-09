@@ -176,6 +176,26 @@ def test_body_with_all_three_reviews_passes(code_repo: Path) -> None:
     assert gate(code_repo, PR).returncode == 0
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("/code-review: nada", True),
+        ("`/code-review`", True),
+        ("_code-review_", True),
+        ("Code-Review", True),
+        ("[/code-review](x)", True),
+        ("code-reviewer", False),
+        ("code-reviews", False),
+        ("code-review-high", False),
+        ("pre-code-review", False),
+    ],
+)
+def test_code_review_mention_is_a_whole_word(code_repo: Path, text: str, expected: bool) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text(f"Resumo {text}. /security-review: nada.")
+    assert (gate(code_repo, PR).returncode == 0) is expected
+
+
 def test_summary_in_title_does_not_count(code_repo: Path) -> None:
     review_all(code_repo)
     (code_repo / "body.md").write_text("x")

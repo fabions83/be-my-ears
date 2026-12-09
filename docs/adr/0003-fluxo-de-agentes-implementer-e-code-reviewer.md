@@ -19,17 +19,17 @@ raciocínio de quem implementou.
    `implementer`**, passando só a referência da issue e as restrições do humano. O
    `implementer` vai de ponta a ponta (branch, código, testes, revisões, PR) e fala com o
    humano só pelo `#bme-dev`, em quatro momentos fixos. Quando precisa de uma resposta, encerra
-   e devolve a pergunta à sessão principal, com a branch, o SHA do último commit e a rodada de
-   revisão; ao ser retomado, continua na mesma branch (e no mesmo worktree, se ela já estiver
+   e devolve a pergunta à sessão principal, com a branch, a pasta do worktree, o SHA do último
+   commit e a rodada de revisão; ao ser retomado, continua na mesma branch (e no mesmo worktree, se ela já estiver
    num) e na mesma rodada.
 2. Além dos dois skills, a revisão do agente **`code-reviewer` é obrigatória** antes de todo
    PR. Ele recebe só a base e a branch pelo nome, nunca o raciocínio de quem implementou, e lê
    o código como está na branch.
 3. O `implementer` chama o `code-reviewer` e o `eval-runner` com a ferramenta `Agent`. Se ela
-   faltar, a sessão principal faz a chamada e devolve o resultado; isso é exceção e fica
+   faltar ou a chamada falhar, a sessão principal faz a chamada e devolve o resultado; isso é exceção e fica
    registrado no PR.
-4. Ordem recomendada das revisões: `/security-review`, `/code-review`, `code-reviewer` (o hook
-   não confere a ordem). No máximo 2 rodadas livres de correção (CLAUDE.md, passo 5 do
+4. Ordem das revisões por convenção: `/security-review`, `/code-review`, `code-reviewer`. Pode
+   ser trocada sem ADR nova; o hook não a confere. No máximo 2 rodadas livres de correção (CLAUDE.md, passo 5 do
    fluxo).
 
 ## Alternativas consideradas

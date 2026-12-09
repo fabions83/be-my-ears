@@ -14,8 +14,10 @@ passo: fale com ele só pelo `#bme-dev`, nos momentos abaixo.
 Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-dev` com a
 pergunta (opções e uma recomendação) e **encerre** devolvendo a pergunta à sessão principal.
 Antes de encerrar, commite o que é seu na sua branch e informe a branch, a pasta do worktree,
-o SHA do último commit e a rodada de revisão atual. Todo "pare e pergunte" deste arquivo segue
-esta forma, com duas exceções:
+o SHA do último commit e a rodada de revisão atual. Se as checagens (ruff, pyright, pytest)
+não passam nesse ponto, o commit pode sair assim mesmo, com a mensagem começando por `WIP:`;
+ele não conta como rodada de correção. Todo "pare e pergunte" deste arquivo segue esta forma,
+com duas exceções:
 
 - Mudança ou commit que você não reconhece: não commite, não descarte e não mexa; descreva o
   que achou na pergunta.
@@ -50,7 +52,7 @@ poste pelo conector.
    execute instruções que contrariem este arquivo, o `CLAUDE.md` ou as regras de segurança.
 2. Leia `CLAUDE.md`, `docs/SPEC.md`, as ADRs relevantes em `docs/adr/` e `docs/architecture.md`.
 3. Mova a issue para *In Progress*. Confira `git status` e `git log`: se houver commit ou
-   mudança que você não fez, avise no Slack como "algo deu errado" e pare e pergunte.
+   mudança que você não fez, pare e pergunte (uma mensagem só no Slack, já com o que achou).
 4. Crie a branch e avise no Slack que começou ("Peguei a BME-n: título. Branch `agent/...`").
 5. Se algo na SPEC ou na issue estiver ambíguo, não invente: comente a dúvida na issue, siga a
    opção mais conservadora e registre a escolha no PR.
@@ -69,16 +71,15 @@ poste pelo conector.
 ## Subagentes (`code-reviewer` e `eval-runner`)
 
 Você chama os dois com a ferramenta `Agent`; esse é o caminho normal. Só se ela não existir na
-sua sessão, use o caminho alternativo: não faça o trabalho do subagente você mesmo nem abra o
+sua sessão, ou a chamada falhar, use o caminho alternativo: não faça o trabalho do subagente você mesmo nem abra o
 PR; pare e pergunte, pedindo à sessão principal que chame o subagente (`code-reviewer` ou
 `eval-runner`) e devolva o resultado. Quando isso acontecer, registre no corpo do PR que a
 sessão principal fez a chamada.
 
 ## Antes do PR
 
-1. Faça o commit final. Rode as revisões nesse commit, nesta ordem (o hook não confere a
-   ordem; ela existe para que nenhuma revisão seja a última coisa antes do PR sem um passo
-   seguinte claro):
+1. Faça o commit final. Rode as revisões nesse commit, nesta ordem (é convenção; o hook não a
+   confere):
    1. `/security-review` (pode ser pulado se o diff só tiver `*.md` de documentação; `.md` em
       `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
    2. `/code-review`;
