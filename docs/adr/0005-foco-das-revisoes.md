@@ -1,6 +1,6 @@
 # ADR-0005: Foco de cada revisão (`/code-review` caça bugs; `code-reviewer` confere conformidade)
 
-- **Status:** aceita
+- **Status:** aceita (regras do fluxo movidas do `CLAUDE.md` pela ADR-0007)
 - **Data:** 2026-12-08
 - **Issue:** BME-15
 
@@ -28,7 +28,8 @@ passagem, ele aponta, mas esse não é o objetivo dele. O `/security-review` nã
 focado em vulnerabilidades. Esta ADR complementa a ADR-0003 e não a substitui.
 
 A ordem recomendada das revisões (`/security-review`, `/code-review`, `code-reviewer`) é
-convenção do `CLAUDE.md`, e o hook não a confere. Esta ADR substitui a frase da ADR-0003
+convenção do fluxo (hoje em `.claude/agents/implementer.md`; ADR-0007), e o hook não a
+confere. Esta ADR substitui a frase da ADR-0003
 (decisão 4) que dizia que a ordem "pode ser trocada sem ADR nova": como qualquer decisão de
 processo, mudar a ordem pede ADR nova.
 

@@ -22,12 +22,11 @@ implementer: peguei a BME-7: título. Branch `agent/bme-7-...` https://linear.ap
 EOF
 ```
 
-- Toda mensagem começa com o nome do agente (`implementer:`, `code-reviewer:`), para o humano
-  saber quem fala.
+- As mensagens do `implementer` e do `code-reviewer` começam com o nome do agente
+  (`implementer:`, `code-reviewer:`), para o humano saber quem fala (ADR-0009).
 - Mensagens curtas, sempre com o link da issue ou do PR (o `code-reviewer`, que só recebe a
   base e a branch, cita o `BME-n` do nome da branch).
-- Fora dos momentos da definição de cada agente, não avise. Nada de aviso por commit ou por
-  comando.
+- Fora dos momentos da definição de cada agente, não avise.
 - Qualquer agente avisa quando algo dá errado: CI vermelho, bloqueio inesperado, mudança
   desconhecida no worktree.
 - O `code-reviewer` roda o script na versão de `origin/main` (com `python3 -I`), não a cópia

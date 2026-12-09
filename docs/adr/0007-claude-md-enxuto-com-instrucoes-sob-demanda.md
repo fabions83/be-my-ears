@@ -44,6 +44,8 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
 - Risco: uma instrução lida sob demanda pode não ser lida. O hook `review_gate.py` continua
   barrando PR sem as revisões, e os ponteiros dizem quando ler. Vale conferir numa issue real
   se o `implementer` e a sessão principal leem os arquivos nos momentos certos.
+- Como esses docs são lidos do checkout da sessão principal, um fast-forward que os muda pede
+  que ela os leia de novo antes de seguir (`docs/fluxo-agentes.md`, "Checkout em dia").
 - O `code-reviewer` passa a conferir também `docs/fluxo-agentes.md`, `docs/avisos-slack.md` e
   as definições dos agentes.
 - Mudar onde ficam as regras do fluxo pede uma ADR nova.

@@ -36,9 +36,10 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 
 As regras do fluxo ficam em arquivos lidos na hora em que são usados:
 
-- **Pediram para implementar uma issue do time BME?** Não implemente: delegue ao agente
-  `implementer`. **Antes de delegar, e antes de retomar um agente**, leia
-  `docs/fluxo-agentes.md` (checkout em dia, `isolation`, retomada).
+- **Sessão principal (a que conversa com o humano): pediram para implementar uma issue do
+  time BME?** Não implemente: delegue ao agente `implementer`. **Antes de delegar, e antes de
+  retomar um agente**, leia `docs/fluxo-agentes.md` (checkout em dia, `isolation`, retomada).
+  Essa regra não vale para o `implementer`, que implementa a issue.
 - **Vai avisar no Slack ou ler uma resposta lá?** Antes, leia `docs/avisos-slack.md`.
 - O passo a passo da issue até o PR (branch, commits, revisões, limite de rodadas, PR) está em
   `.claude/agents/implementer.md`. Toda mudança chega à `main` por PR aprovado pelo humano;

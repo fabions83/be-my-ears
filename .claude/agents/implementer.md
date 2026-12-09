@@ -35,7 +35,8 @@ com estas exceções:
   se houver.
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
-worktree de agente liberado nas três condições de "Retomada"), a forma é a mesma, mas sem
+worktree de agente liberado nas três condições de `docs/fluxo-agentes.md`, "Retomar"), a
+forma é a mesma, mas sem
 opções nem recomendação: diga à sessão principal o que ela deve fazer, e no aviso do Slack
 diga que o humano não precisa fazer nada. Toda parada antes do PR aberto, com ou sem
 pergunta, tem o aviso "parou" no Slack, com o motivo.
@@ -60,7 +61,8 @@ branch, a pasta, o SHA e a rodada.
   mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
   resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou
   descartar).
-- Não repita os avisos "peguei" e "plano" no Slack nem mova a issue de novo.
+- Não repita os avisos já enviados ("peguei", "plano") nem mova a issue de novo. Se parou
+  antes de algum deles, envie-o agora, na ordem da tabela de "Avisos no Slack".
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
 ## Avisos no Slack
@@ -85,7 +87,7 @@ Num caminho sem paradas, o canal mostra: peguei → plano → pronto para revisa
 (corrigindo → revisões)* → PR. A revisão inicial não é rodada; "rodada n" é só a n-ésima
 rodada de correção, como em "Limite de rodadas" (ex.: "implementer: revisão inicial da BME-n:
 security-review 0, code-review 2, code-reviewer 3 (1 bug); na rodada 1 corrijo o bug e um
-estilo, o resto vai como achado não corrigido"). Na retomada, não repita "peguei" nem "plano".
+estilo, o resto vai como achado não corrigido"). Na retomada, não repita avisos já enviados.
 
 Fora desses momentos, não avise: nada de mensagem por commit ou por comando. Nunca imprima a
 URL do webhook. Se o script avisar que o segredo não existe, os avisos não estão chegando:
@@ -138,7 +140,7 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
       documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
    2. `/code-review`, para bugs de código: correção, testes e casos de borda;
    3. o agente `code-reviewer`, que é **obrigatório**, para conformidade: SPEC, ADRs,
-      `CLAUDE.md`, privacidade (repo público) e clareza do diff para o humano. Passe só a base
+      `CLAUDE.md` e docs do fluxo, privacidade (repo público) e clareza do diff para o humano. Passe só a base
       e a branch pelo nome (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o
       seu raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR.
 

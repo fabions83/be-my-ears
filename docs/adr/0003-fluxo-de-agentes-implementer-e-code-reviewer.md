@@ -33,7 +33,8 @@ raciocínio de quem implementou.
    exceção e fica registrado no PR.
 4. Ordem das revisões por convenção: `/security-review`, `/code-review`, `code-reviewer`. Pode
    ser trocada sem ADR nova (frase substituída pela ADR-0005); o hook não a confere. No
-   máximo 2 rodadas livres de correção (CLAUDE.md, passo 5 do fluxo).
+   máximo 2 rodadas livres de correção (hoje em `.claude/agents/implementer.md`, "Limite de
+   rodadas"; ADR-0007).
 
 ## Alternativas consideradas
 

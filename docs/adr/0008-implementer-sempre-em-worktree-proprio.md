@@ -23,7 +23,7 @@ definir uma checagem própria para esse caso. O humano escolheu a opção A.
 
 A sessão principal chama o `implementer` **sempre** com `isolation: "worktree"`, sem exceção.
 Isso vale também quando ela roda num worktree aberto só para a issue (ex.: um worktree do
-Orca): esse worktree fica na `main`, e a conversa acontece nele. Substitui a exceção do
+Orca): a conversa acontece nele, e o código, no worktree do `implementer`. Substitui a exceção do
 "worktree dedicado à issue" da ADR-0006 (decisão 1); o resto daquela decisão continua.
 
 ## Alternativas consideradas
@@ -34,7 +34,13 @@ Orca): esse worktree fica na `main`, e a conversa acontece nele. Substitui a exc
 
 ## Consequências
 
-- A checagem do checkout em dia e a retomada têm um caso só, o da ADR-0006.
+- A retomada tem um caso só: o `implementer` sempre tem um worktree em `.claude/worktrees/`,
+  e o worktree da sessão principal nunca é o que se pede para liberar.
+- A checagem do checkout em dia (ADR-0006) vale para o worktree da sessão como para qualquer
+  checkout: com o `HEAD` igual a `origin/main` (numa branch ou destacado), segue. Como o git
+  não deixa a `main` aberta em dois worktrees, um worktree da sessão atrás de `origin/main`
+  cai em "outro caso" e gera aviso ao humano; isso é esperado, e a BME-17 segue com essa
+  pendência.
 - Mesmo numa sessão aberta para a issue, o `implementer` trabalha em `.claude/worktrees/`, e
   não na pasta da conversa.
 - Voltar a permitir o `implementer` sem `isolation` pede uma ADR nova.

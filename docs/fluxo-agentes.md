@@ -15,7 +15,9 @@ issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue 
 3. Chame o `implementer` **sempre** com `isolation: "worktree"`, para ele trabalhar num
    worktree próprio (em `.claude/worktrees/`), nunca no checkout da sessão principal. Isso
    vale também quando a sessão principal roda num worktree aberto só para a issue (ex.: um
-   worktree do Orca): esse worktree fica na `main`, e a conversa acontece nele (ADR-0008).
+   worktree do Orca): a conversa acontece nele, e o código, no worktree do `implementer`
+   (ADR-0008). A checagem de "Checkout em dia" vale para esse worktree como para qualquer
+   checkout.
 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
@@ -29,7 +31,8 @@ da sessão principal, não de `origin/main`. Antes de delegar uma issue, e antes
 agente depois de um merge, a sessão principal roda `git fetch origin` e compara o `HEAD` com
 `origin/main`:
 
-- Igual: segue sem aviso.
+- Igual: segue sem aviso, em qualquer branch ou com `HEAD` destacado (ex.: um worktree
+  aberto em `origin/main`).
 - Na `main`, atrás e sem mudanças locais (`git status --porcelain` vazio): faz o fast-forward
   (`git merge --ff-only origin/main`) e segue.
 - Qualquer outro caso (outra branch, mudanças locais, commits na `main` que não estão em
@@ -37,7 +40,8 @@ agente depois de um merge, a sessão principal roda `git fetch origin` e compara
   branch mudaria o `HEAD` que um agente espera encontrar.
 
 Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, avise também: a sessão já carregou a versão
-antiga e pode precisar ser reiniciada (ADR-0006).
+antiga e pode precisar ser reiniciada (ADR-0006). Se mudou `docs/fluxo-agentes.md` ou
+`docs/avisos-slack.md`, leia-os de novo antes de seguir.
 
 ## Retomar
 
@@ -74,7 +78,7 @@ dito o contrário.
 
 - Antes do PR, o `implementer` roda três revisões no commit final: `/security-review`,
   `/code-review` e o agente `code-reviewer`, este obrigatório (ADR-0005).
-- O hook `.claude/hooks/review_gate.py` só confere os dois skills e o formato do comando que
-  cria o PR. É **trava de processo, não barreira de segurança**: o controle real é a aprovação
+- O hook `.claude/hooks/review_gate.py` só confere os dois skills, o formato do comando que
+  cria o PR e se o corpo do PR menciona as revisões exigidas. É **trava de processo, não barreira de segurança**: o controle real é a aprovação
   humana do PR na `main` protegida. A revisão do `code-reviewer` o humano confere pelo resumo
   no corpo do PR.

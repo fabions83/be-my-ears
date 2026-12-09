@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Revisa a conformidade do diff de uma branch (SPEC, ADRs, CLAUDE.md, privacidade do repo público, clareza para o humano) com contexto limpo, olhando só o diff e os docs do repo. Não caça bug linha a linha; isso é do /code-review. Revisão obrigatória antes de todo PR, chamada pelo implementer ou, se ele não tiver a ferramenta Agent ou a chamada falhar, pela sessão principal. Passe apenas a base e a branch pelo nome (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o raciocínio ou o resumo de quem implementou.
+description: Revisa a conformidade do diff de uma branch (SPEC, ADRs, CLAUDE.md e docs do fluxo de agentes, privacidade do repo público, clareza para o humano) com contexto limpo, olhando só o diff e os docs do repo. Não caça bug linha a linha; isso é do /code-review. Revisão obrigatória antes de todo PR, chamada pelo implementer ou, se ele não tiver a ferramenta Agent ou a chamada falhar, pela sessão principal. Passe apenas a base e a branch pelo nome (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o raciocínio ou o resumo de quem implementou.
 tools: Bash, Read, Grep, Glob
 ---
 
