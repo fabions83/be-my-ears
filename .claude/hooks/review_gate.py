@@ -2,8 +2,12 @@
 """Portão de revisão antes do PR (hook do Claude Code).
 
 Regra: um PR só é criado depois de /code-review e /security-review terem rodado no commit
-atual (HEAD), e o corpo do PR precisa resumir os achados das duas. O /security-review é
+atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /security-review é
 dispensado quando o diff só tem Markdown de documentação.
+
+O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
+(CLAUDE.md, passo 4 do fluxo), não deixa rastro que o hook consiga ler: quem a confere é o
+humano, pelo corpo do PR.
 
 Subcomandos (ligados em .claude/settings.json):
 
@@ -129,7 +133,7 @@ def required_reviews(cwd: Path) -> list[str]:
         diff = ("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames")
         try:
             files = git(cwd, *diff, f"{base}...HEAD").splitlines()
-        except GitError:  # ex.: clone raso sem merge base; na dúvida, exige as duas
+        except GitError:  # ex.: clone raso sem merge base; na dúvida, exige os dois skills
             break
         if files and all(is_plain_doc(f) for f in files):
             return ["code-review"]
