@@ -14,10 +14,9 @@ issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue 
 2. Antes de delegar, confira o checkout (veja "Checkout em dia", abaixo).
 3. Chame o `implementer` **sempre** com `isolation: "worktree"`, para ele trabalhar num
    worktree próprio (em `.claude/worktrees/`), nunca no checkout da sessão principal. Isso
-   vale também quando a sessão principal roda num worktree aberto só para a issue (ex.: um
-   worktree do Orca): a conversa acontece nele, e o código, no worktree do `implementer`
-   (ADR-0008). A checagem de "Checkout em dia" vale para esse worktree como para qualquer
-   checkout.
+   vale também quando a sessão principal roda num worktree aberto só para a conversa sobre a
+   issue: a conversa acontece nele, e o código, no worktree do `implementer` (ADR-0008). A
+   checagem de "Checkout em dia" vale para esse worktree como para qualquer checkout.
 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
@@ -79,6 +78,6 @@ dito o contrário.
 - Antes do PR, o `implementer` roda três revisões no commit final: `/security-review`,
   `/code-review` e o agente `code-reviewer`, este obrigatório (ADR-0005).
 - O hook `.claude/hooks/review_gate.py` só confere os dois skills, o formato do comando que
-  cria o PR e se o corpo do PR menciona as revisões exigidas. É **trava de processo, não barreira de segurança**: o controle real é a aprovação
-  humana do PR na `main` protegida. A revisão do `code-reviewer` o humano confere pelo resumo
-  no corpo do PR.
+  cria o PR e se o corpo do PR menciona as revisões exigidas. É **trava de processo, não
+  barreira de segurança**: o controle real é a aprovação humana do PR na `main` protegida. A
+  revisão do `code-reviewer` o humano confere pelo resumo no corpo do PR.

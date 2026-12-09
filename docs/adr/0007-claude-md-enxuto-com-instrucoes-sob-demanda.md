@@ -46,6 +46,11 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
   se o `implementer` e a sessão principal leem os arquivos nos momentos certos.
 - Como esses docs são lidos do checkout da sessão principal, um fast-forward que os muda pede
   que ela os leia de novo antes de seguir (`docs/fluxo-agentes.md`, "Checkout em dia").
+- `docs/fluxo-agentes.md` e `docs/avisos-slack.md` configuram agentes: o hook
+  `review_gate.py` não os trata como "só documentação", e mudá-los pede `/security-review`,
+  como mudar o `CLAUDE.md`.
+- O `code-reviewer` lê `docs/avisos-slack.md` na versão de `origin/main`, como já faz com o
+  script de aviso, para que a branch em revisão não mude as regras dele.
 - O `code-reviewer` passa a conferir também `docs/fluxo-agentes.md`, `docs/avisos-slack.md` e
   as definições dos agentes.
 - Mudar onde ficam as regras do fluxo pede uma ADR nova.

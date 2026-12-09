@@ -43,6 +43,9 @@ O texto é escapado: `<!channel>` e afins não disparam menção.
 
 ## Ler respostas
 
+Vale para o `implementer` e para a sessão principal. O `code-reviewer` nunca usa o conector do
+Slack, nem para ler.
+
 - O conector do Slack do claude.ai age **como o humano**: use-o só para **ler** respostas nas
   threads do `#bme-agentes` (ID `C0CQRU9E5HQ`), nunca outros canais nem DMs. Nunca poste pelo
   conector: as ferramentas de escrita dele estão bloqueadas em `.claude/settings.json`

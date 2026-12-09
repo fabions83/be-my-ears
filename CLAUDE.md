@@ -42,8 +42,9 @@ As regras do fluxo ficam em arquivos lidos na hora em que são usados:
   Essa regra não vale para o `implementer`, que implementa a issue.
 - **Vai avisar no Slack ou ler uma resposta lá?** Antes, leia `docs/avisos-slack.md`.
 - O passo a passo da issue até o PR (branch, commits, revisões, limite de rodadas, PR) está em
-  `.claude/agents/implementer.md`. Toda mudança chega à `main` por PR aprovado pelo humano;
-  agentes nunca fazem merge nem force push.
+  `.claude/agents/implementer.md`. Para quem revisa: burlar o hook `review_gate.py` é burla de
+  trava de processo (`nit`), não bug, salvo se permitir algo além de pular a revisão. Toda
+  mudança chega à `main` por PR aprovado pelo humano; agentes nunca fazem merge nem force push.
 
 ## Segurança e privacidade (repo público)
 

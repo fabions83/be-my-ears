@@ -22,8 +22,8 @@ definir uma checagem própria para esse caso. O humano escolheu a opção A.
 ## Decisão
 
 A sessão principal chama o `implementer` **sempre** com `isolation: "worktree"`, sem exceção.
-Isso vale também quando ela roda num worktree aberto só para a issue (ex.: um worktree do
-Orca): a conversa acontece nele, e o código, no worktree do `implementer`. Substitui a exceção do
+Isso vale também quando ela roda num worktree aberto só para a conversa sobre a issue: a
+conversa acontece nele, e o código, no worktree do `implementer`. Substitui a exceção do
 "worktree dedicado à issue" da ADR-0006 (decisão 1); o resto daquela decisão continua.
 
 ## Alternativas consideradas

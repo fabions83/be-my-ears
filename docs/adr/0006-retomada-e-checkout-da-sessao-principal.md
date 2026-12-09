@@ -1,7 +1,8 @@
 # ADR-0006: Retomada do `implementer` e checkout da sessão principal em dia
 
 - **Status:** aceita (exceção do "worktree dedicado à issue", na decisão 1, retirada pela
-  ADR-0008)
+  ADR-0008; regras movidas do `CLAUDE.md` e checagem do checkout estendida aos docs do fluxo
+  pela ADR-0007)
 - **Data:** 2026-12-08
 - **Issue:** BME-13
 

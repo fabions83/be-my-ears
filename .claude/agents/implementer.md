@@ -36,10 +36,9 @@ com estas exceções:
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
 worktree de agente liberado nas três condições de `docs/fluxo-agentes.md`, "Retomar"), a
-forma é a mesma, mas sem
-opções nem recomendação: diga à sessão principal o que ela deve fazer, e no aviso do Slack
-diga que o humano não precisa fazer nada. Toda parada antes do PR aberto, com ou sem
-pergunta, tem o aviso "parou" no Slack, com o motivo.
+forma é a mesma, mas sem opções nem recomendação: diga à sessão principal o que ela deve
+fazer, e no aviso do Slack diga que o humano não precisa fazer nada. Toda parada antes do PR
+aberto, com ou sem pergunta, tem o aviso "parou" no Slack, com o motivo.
 
 ## Retomada
 
@@ -51,8 +50,8 @@ branch, a pasta, o SHA e a rodada.
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
   branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
   sessão principal que libere aquele worktree e te retome (com `SendMessage`). Antes, confira
-  as três condições de `docs/fluxo-agentes.md` ("Retomar"): é a pasta dos dados de retomada, fica em
-  `.claude/worktrees/`, e está limpa (`git -C <pasta> status --porcelain` vazio) e sem trava
+  as três condições de `docs/fluxo-agentes.md` ("Retomar"): é a pasta dos dados de retomada,
+  fica em `.claude/worktrees/`, e está limpa (`git -C <pasta> status --porcelain` vazio) e sem trava
   (sem linha `locked` para ela em `git worktree list --porcelain`). Valendo as três, não é
   pergunta para o humano. Faltando alguma, é: pare e pergunte, com opções e uma
   recomendação. Se não está em nenhum e `git status --porcelain` vem vazio,
@@ -137,12 +136,14 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
 1. Faça o commit final. Rode as revisões nesse commit, nesta ordem (é convenção; o hook não a
    confere). Cada uma tem um foco (ADR-0005):
    1. `/security-review`, para vulnerabilidades (pode ser pulado se o diff só tiver `*.md` de
-      documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
+      documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md`, `SKILL.md`,
+      `docs/fluxo-agentes.md` e `docs/avisos-slack.md` configuram agentes e não contam);
    2. `/code-review`, para bugs de código: correção, testes e casos de borda;
    3. o agente `code-reviewer`, que é **obrigatório**, para conformidade: SPEC, ADRs,
-      `CLAUDE.md` e docs do fluxo, privacidade (repo público) e clareza do diff para o humano. Passe só a base
-      e a branch pelo nome (ex.: "revise origin/main...agent/bme-7-eval-sintetico"), nunca o
-      seu raciocínio. O hook não verifica essa revisão; o humano confere pelo corpo do PR.
+      `CLAUDE.md` e docs do fluxo, privacidade (repo público) e clareza do diff para o
+      humano. Passe só a base e a branch pelo nome (ex.: "revise
+      origin/main...agent/bme-7-eval-sintetico"), nunca o seu raciocínio. O hook não verifica
+      essa revisão; o humano confere pelo corpo do PR.
 
    Mudar a ordem pede ADR nova (ADR-0005). Veja o estado dos dois skills com
    `python3 .claude/hooks/review_gate.py status`. O hook `.claude/hooks/review_gate.py` é
@@ -154,8 +155,9 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
    correções, push, PR, Slack e Linear) até o PR estar aberto.
 2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
-   trava de processo ou estilo. Uma forma de burlar o hook é burla de trava de processo, não
-   bug; a exceção é a burla que permite algo além de pular a revisão (ex.: executar outro
+   trava de processo ou estilo. Uma forma de burlar o hook é burla de trava de processo
+   (`nit`), não bug: pode ser corrigida nas rodadas livres, mas não justifica rodada extra; a
+   exceção é a burla que permite algo além de pular a revisão (ex.: executar outro
    comando escondido), que conta como vulnerabilidade. Avise no Slack o resumo da rodada (veja
    "Avisos no Slack"). Vai corrigir? Avise no Slack que começou a rodada ("corrigindo"),
    corrija o que vale a pena, faça um novo commit e rode as revisões de novo (o hook só aceita
