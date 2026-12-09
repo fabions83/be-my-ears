@@ -27,11 +27,15 @@ com duas exceções:
 
 Ao ser chamado de novo com a branch, o SHA e a rodada:
 
-- Use a branch que já existe, não crie outra. Se ela já estiver em outro worktree
-  (`git worktree list`), trabalhe naquela pasta; se não estiver em nenhum, `git switch
-  <branch>`. Não consegue usar nenhuma das duas? Pare e pergunte.
+- Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
+  comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
+  branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e
+  pergunte, pedindo para ser retomado naquela pasta. Se não está em nenhum e
+  `git status --porcelain` vem vazio, `git switch <branch>`; com mudanças, pare e pergunte.
 - Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
-  mudança além disso que você não reconhece → pare e pergunte.
+  mudança além disso que você não reconhece → pare e pergunte. O que o humano explicou na
+  resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar
+  ou descartar).
 - Não repita o aviso de início no Slack nem mova a issue de novo.
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
