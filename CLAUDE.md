@@ -67,8 +67,9 @@ retoma o `implementer`:
 - Se não der, chama o `implementer` de novo (com `isolation: "worktree"`) com a resposta e
   os dados de retomada (branch, pasta, SHA e rodada). O agente novo nasce em outra pasta, e a
   branch não pode estar em dois worktrees. Quando ele pedir, a sessão principal libera o
-  worktree antigo com `git worktree remove <pasta>` (a branch e os commits ficam) e o chama de
-  novo, mas só sem perguntar se as três condições valem: a pasta é a que o `implementer`
+  worktree antigo com `git worktree remove <pasta>` (a branch e os commits ficam) e retoma
+  esse mesmo agente novo com `SendMessage`, sem criar um terceiro worktree. Só remove sem
+  perguntar se as três condições valem: a pasta é a que o `implementer`
   informou nos dados de retomada; fica em `.claude/worktrees/` (criada por `isolation`); e
   `git -C <pasta> status --porcelain` vem vazio, sem trava (`locked`). Qualquer outro caso é
   pergunta para o humano: a pasta pode ser dele ou estar em uso por outra sessão.

@@ -44,7 +44,7 @@ SHA e a rodada.
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
   branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
-  sessão principal que libere aquele worktree e te chame de novo. Não é pergunta para o
+  sessão principal que libere aquele worktree e te retome (com `SendMessage`). Não é pergunta para o
   humano: a sessão principal só o remove sozinha se for o worktree de agente informado nos
   dados de retomada, e pergunta ao humano nos outros casos (`CLAUDE.md`, "Retomada"). Se
   não está em nenhum e `git status --porcelain` vem vazio, `git switch <branch>`; com

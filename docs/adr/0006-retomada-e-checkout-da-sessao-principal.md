@@ -26,9 +26,10 @@ worktree. Dois problemas apareceram:
    `main`. Ela o retoma, de preferência, continuando o mesmo agente com `SendMessage` (mesmo
    worktree, mesmo contexto). Se não der, chama um `implementer` novo com os dados de
    retomada; se ele pedir, a sessão principal libera o worktree antigo com
-   `git worktree remove` (a branch e os commits ficam) e o chama de novo. Ela só remove sem
-   perguntar o worktree de agente (em `.claude/worktrees/`) informado nos dados de retomada,
-   limpo e sem trava; qualquer outro é pergunta para o humano.
+   `git worktree remove` (a branch e os commits ficam) e retoma esse mesmo agente novo com
+   `SendMessage`, sem criar outro worktree. Ela só remove sem perguntar o worktree de agente
+   (em `.claude/worktrees/`) informado nos dados de retomada, limpo e sem trava; qualquer
+   outro é pergunta para o humano.
 2. **Pedidos sem decisão do humano.** Liberar um worktree ou chamar um subagente no lugar do
    `implementer` não exigem decisão do humano. O `implementer` ainda avisa no `#bme-agentes`
    que parou (ADR-0004), mas diz que o humano não precisa fazer nada, e a sessão principal
