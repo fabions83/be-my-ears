@@ -71,9 +71,9 @@ Músicas de referência (áudio local, não versionado):
 |---|---|---|---|
 | R1 | Faith No More — *Falling to Pieces* | synth/órgão | [vídeo](https://www.youtube.com/watch?v=hYNGzeudohc) |
 | R2 | Van Halen — *Love Walks In* | pads/leads de synth | [vídeo](https://www.youtube.com/watch?v=fst9xeyiv4k) |
-| R3 | Faith No More — *Evidence* | *a confirmar pelo dono* | [vídeo](https://www.youtube.com/watch?v=DVJjqqhjQGg) |
-| R4 | Bon Jovi — *Livin' on a Prayer* | *a confirmar pelo dono* | [vídeo](https://www.youtube.com/watch?v=HLEzweOLDBo) |
-| R5 | Journey — *Don't Stop Believin'* | *a confirmar pelo dono* | [vídeo](https://www.youtube.com/watch?v=N2rdpyFg11A) |
+| R3 | Faith No More — *Evidence* | mix de piano e synth | [vídeo](https://www.youtube.com/watch?v=DVJjqqhjQGg) |
+| R4 | Bon Jovi — *Livin' on a Prayer* | maioria synth | [vídeo](https://www.youtube.com/watch?v=HLEzweOLDBo) |
+| R5 | Journey — *Don't Stop Believin'* | mix de piano e synth | [vídeo](https://www.youtube.com/watch?v=N2rdpyFg11A) |
 
 Os gabaritos em vídeo são covers de teclado: não cobrem necessariamente a música inteira, mas
 ficam bem próximos do original. Servem de referência visual e auditiva para a aceitação manual,
@@ -106,7 +106,6 @@ Alternativas como Basic Pitch (agnóstico a instrumento) devem ser comparadas no
 | M5 | Iteração de qualidade guiada por eval + aceitação com R1–R5 |
 
 ## 8. Questões em aberto
-- Parte de teclado de R3–R5 (a confirmar pelo dono).
 - Gabarito nota a nota (partitura/cifra/MIDI) das músicas de referência, se for preciso além dos vídeos.
 - Qual stem usar quando o teclado está no "other" (ou separar em cascata).
 - Como tratar pads sustentados longos na partitura (legibilidade vs. fidelidade).
