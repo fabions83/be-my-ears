@@ -162,6 +162,20 @@ def test_body_must_summarize_both_reviews(code_repo: Path) -> None:
     assert "precisa resumir" in result.stderr
 
 
+def test_code_reviewer_does_not_count_as_code_review(code_repo: Path) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text("Resumo /security-review: nada. code-reviewer: aprovar.")
+    result = gate(code_repo, PR)
+    assert result.returncode == 2
+    assert "/code-review" in result.stderr
+
+
+def test_body_with_all_three_reviews_passes(code_repo: Path) -> None:
+    review_all(code_repo)
+    (code_repo / "body.md").write_text(f"{SUMMARY} Agente `code-reviewer`: aprovar.")
+    assert gate(code_repo, PR).returncode == 0
+
+
 def test_summary_in_title_does_not_count(code_repo: Path) -> None:
     review_all(code_repo)
     (code_repo / "body.md").write_text("x")

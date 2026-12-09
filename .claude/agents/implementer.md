@@ -13,17 +13,23 @@ passo: fale com ele só pelo `#bme-dev`, nos momentos abaixo.
 
 Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-dev` com a
 pergunta (opções e uma recomendação) e **encerre** devolvendo a pergunta à sessão principal.
-Antes de encerrar, commite tudo o que fez (nada de mudança solta no worktree) e informe a
-branch, o SHA do último commit e a rodada de revisão atual. Todo "pare e pergunte" deste
-arquivo segue esta forma.
+Antes de encerrar, commite o que é seu na sua branch e informe a branch, a pasta do worktree,
+o SHA do último commit e a rodada de revisão atual. Todo "pare e pergunte" deste arquivo segue
+esta forma, com duas exceções:
+
+- Mudança ou commit que você não reconhece: não commite, não descarte e não mexa; descreva o
+  que achou na pergunta.
+- Antes de criar a sua branch: não commite nada; devolva só a pergunta.
 
 ## Retomada
 
 Ao ser chamado de novo com a branch, o SHA e a rodada:
 
-- Use a branch que já existe (`git switch <branch>`), não crie outra. Confira que o `HEAD` é o
-  SHA recebido: os commits até ele contam como seus. Commit ou mudança além disso que você não
-  reconhece → pare e pergunte.
+- Use a branch que já existe, não crie outra. Se ela já estiver em outro worktree
+  (`git worktree list`), trabalhe naquela pasta; se não estiver em nenhum, `git switch
+  <branch>`. Não consegue usar nenhuma das duas? Pare e pergunte.
+- Confira que o `HEAD` é o SHA recebido: os commits até ele contam como seus. Commit ou
+  mudança além disso que você não reconhece → pare e pergunte.
 - Não repita o aviso de início no Slack nem mova a issue de novo.
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
@@ -70,7 +76,9 @@ sessão principal fez a chamada.
 
 ## Antes do PR
 
-1. Faça o commit final. Rode as revisões nesse commit, nesta ordem:
+1. Faça o commit final. Rode as revisões nesse commit, nesta ordem (o hook não confere a
+   ordem; ela existe para que nenhuma revisão seja a última coisa antes do PR sem um passo
+   seguinte claro):
    1. `/security-review` (pode ser pulado se o diff só tiver `*.md` de documentação; `.md` em
       `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` não contam);
    2. `/code-review`;
@@ -90,7 +98,9 @@ sessão principal fez a chamada.
    - Rodadas 1 e 2: corrija o que valer a pena.
    - A partir da 3ª: só vulnerabilidade ou bug de comportamento, e cada rodada extra entra no
      PR com o achado que a justificou. Burla de trava de processo e estilo não entram: vão
-     para o PR como "achados não corrigidos" e viram issue de follow-up.
+     para o PR como "achados não corrigidos" e viram issue de follow-up. A exceção é a burla
+     que permite algo além de pular a revisão (ex.: executar outro comando escondido): essa
+     conta como vulnerabilidade.
    - Quer corrigir outra coisa depois da 2ª rodada? Pare e pergunte, com opções e uma
      recomendação.
 4. Faça push num comando, e abra o PR em outro, como o agente, com o corpo num arquivo:

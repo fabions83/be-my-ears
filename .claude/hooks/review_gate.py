@@ -275,6 +275,11 @@ def parse_canonical(command: str) -> PrCommand | str:
     return parsed
 
 
+def mentions_review(body: str, review: str) -> bool:
+    """O corpo cita a revisão como palavra inteira (`code-review` não conta em `code-reviewer`)."""
+    return re.search(rf"(?<![\w-]){re.escape(review)}(?![\w-])", body, re.IGNORECASE) is not None
+
+
 def body_text(pr: PrCommand, cwd: Path) -> tuple[str, str | None]:
     """(texto do corpo do PR, problema ao lê-lo ou None)."""
     if len(pr.body_files) != 1:
@@ -334,7 +339,7 @@ def gate_problems(command: str, cwd: Path) -> list[str]:
     if unreadable:
         problems.append(unreadable)
     else:
-        absent = [r for r in required if r not in body.lower()]
+        absent = [r for r in required if not mentions_review(body, r)]
         if absent:
             listed = " e ".join(f"/{r}" for r in absent)
             problems.append(f"o corpo do PR precisa resumir os achados de {listed}.")

@@ -49,9 +49,10 @@ como conhecidos.
    reconhece → pare e pergunte ao humano.
 2. Branch a partir de `origin/main`: `agent/bme-<n>-<slug>` para agentes.
 3. Commits pequenos. Agentes commitam como `fabions83-agent` (e-mail noreply do GitHub).
-4. Antes do PR, no commit final: `/security-review` e depois `/code-review`. O primeiro é
-   dispensado se o diff só tiver `*.md` de documentação; `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e
-   `SKILL.md` configuram agentes e não contam. Veja o estado com
+4. Antes do PR, no commit final: `/security-review` e depois `/code-review` (ordem recomendada;
+   o hook não a confere). O primeiro é dispensado se o diff só tiver `*.md` de documentação;
+   `.md` em `.claude/`, `CLAUDE.md`, `AGENTS.md` e `SKILL.md` configuram agentes e não contam.
+   Veja o estado com
    `python3 .claude/hooks/review_gate.py status`.
    O hook `.claude/hooks/review_gate.py` é **trava de processo, não barreira de segurança**: o
    controle real é a aprovação humana do PR na `main` protegida. Em revisões, uma forma de

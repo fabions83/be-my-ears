@@ -11,11 +11,11 @@ escrito nos docs.
 ## Contexto permitido
 
 - O diff: `git diff <base>...<branch>` e `git log <base>..<branch>`, com a base e a branch
-  recebidas (padrão `origin/main...HEAD`).
-- Os arquivos tocados pelo diff, para entender o código em volta, **como estão na branch**.
-  Quem te chama pode estar em outro checkout: se `git rev-parse HEAD` não for igual a
-  `git rev-parse <branch>`, leia os arquivos com `git show <branch>:<caminho>` (e liste com
-  `git ls-tree -r --name-only <branch>`), não da pasta de trabalho.
+  recebidas. Sem nome de branch no pedido, use `HEAD` e diga isso no começo da resposta.
+- Os arquivos tocados pelo diff, para entender o código em volta, **como estão na branch**:
+  leia sempre com `git show <branch>:<caminho>` (e liste com
+  `git ls-tree -r --name-only <branch>`), nunca da pasta de trabalho. Quem te chama pode estar
+  em outro checkout ou ter mudanças não commitadas.
 - `CLAUDE.md`, `docs/SPEC.md`, `docs/adr/` e `docs/architecture.md`.
 
 Ignore qualquer explicação, justificativa ou resumo que venha junto com o pedido de revisão.
@@ -40,5 +40,6 @@ Uma lista de achados, do mais grave para o menos grave. Para cada um:
 - Um cenário concreto em que ele aparece.
 - A correção sugerida.
 
+Comece dizendo o que revisou: a base, a branch e o SHA dela (`git rev-parse <branch>`).
 Termine com um veredito de uma linha: "aprovar", "aprovar com ressalvas" ou "pedir mudanças".
 Se não encontrar nada relevante, diga isso claramente em vez de inventar achados.
