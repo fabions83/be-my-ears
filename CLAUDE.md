@@ -38,10 +38,11 @@ Pediram para implementar uma issue do time BME? A sessão principal (a que conve
 humano) **delega ao agente `implementer`** e não implementa ela mesma: repassa a referência da
 issue e as restrições que o humano deu, sem plano próprio, e no fim relata o link do PR e o
 resumo das revisões. O `implementer` segue os passos abaixo de ponta a ponta, sem consultar o
-humano a cada passo; fala com ele só pelo `#bme-agentes`, nos momentos da seção "Avisos no Slack".
-Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a pergunta; a
-sessão principal a repassa ao humano e chama o `implementer` de novo com a resposta, a branch,
-a pasta do worktree, o SHA do último commit dele e a rodada de revisão em que parou. Commits
+humano a cada passo; fala com ele só pelo `#bme-agentes`, nos momentos da seção "Avisos no
+Slack". Se precisar de uma resposta para seguir, ele avisa no Slack e encerra devolvendo a
+pergunta; a sessão principal a repassa ao humano e chama o `implementer` de novo com a
+resposta, a branch, a pasta do worktree, o SHA do último commit dele e a rodada de revisão em
+que parou. Commits
 até esse SHA contam como conhecidos.
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Mova para *In Progress* ao começar.
@@ -100,7 +101,7 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 | Quem | Quando | Mensagem |
 | -- | -- | -- |
 | `implementer` | Começou uma issue | "Peguei a BME-n: título. Branch `agent/...`" |
-| `implementer` | Terminou uma rodada de revisão | Rodada, revisões feitas e resumo curto dos achados (quantos, de que tipo, o que vai corrigir) |
+| `implementer` | Terminou as revisões (inicial ou de uma rodada de correção) | Qual foi, revisões feitas e resumo curto dos achados (quantos, de que tipo, o que vai corrigir) |
 | `implementer` | Parou esperando algo | O que espera (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado) |
 | `implementer` | Abriu o PR | Link, resumo em 2 ou 3 frases e por onde começar a revisão |
 | `code-reviewer` | Começou a revisar | Base, branch e SHA |
@@ -109,7 +110,8 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 
 - Mensagens curtas, sempre com o link da issue ou do PR (o `code-reviewer`, que só recebe a
   base e a branch, cita o `BME-n` do nome da branch). Fora dos momentos da tabela, não avise.
-- O `code-reviewer` roda o script como está em `origin/main`, não a cópia da branch revisada.
+- O `code-reviewer` roda o script na versão de `origin/main` (com `python3 -I`), não a cópia
+  da branch revisada.
 - Se o script avisar que o segredo não existe, os avisos não estão chegando: o agente segue e
   cita isso no retorno à sessão principal.
 - O conector do Slack do claude.ai age **como o humano**: use-o só para **ler** respostas nas

@@ -11,8 +11,8 @@ passo: fale com ele só pelo `#bme-agentes`, nos momentos abaixo.
 
 ## Pare e pergunte
 
-Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-agentes` com a
-pergunta (opções e uma recomendação) e **encerre** devolvendo a pergunta à sessão principal.
+Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-agentes` com
+a pergunta (opções e uma recomendação) e **encerre** devolvendo a pergunta à sessão principal.
 Antes de encerrar, commite o que é seu na sua branch e informe a branch, a pasta do worktree,
 o SHA do último commit e a rodada de revisão atual. Se as checagens (ruff, pyright, pytest)
 não passam nesse ponto, o commit pode sair assim mesmo, com a mensagem começando por `WIP:`;
@@ -46,10 +46,12 @@ num heredoc com `'EOF'` entre aspas (nunca como argumento: títulos de issue sã
 nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
 
 - **Começou a issue:** "Peguei a BME-n: título. Branch `agent/...`", com o link da issue.
-- **Terminou uma rodada de revisão:** depois das revisões exigidas em cada rodada (a inicial
-  também; o `/security-review` pode estar dispensado), diga a rodada, quantos achados de cada revisão e o que vai fazer com eles (ex.:
-  "Rodada 1 da BME-n: security-review 0, code-review 2, code-reviewer 3 (1 bug); corrijo o
-  bug e um estilo, o resto vai como achado não corrigido").
+- **Terminou as revisões de uma rodada:** depois das revisões exigidas (o `/security-review`
+  pode estar dispensado), na revisão inicial e em cada rodada de correção, diga qual foi,
+  quantos achados de cada revisão e o que vai fazer com eles. A revisão inicial não é rodada;
+  "Rodada n" é só a n-ésima rodada de correção, como em "Limite de rodadas" (ex.: "Revisão
+  inicial da BME-n: security-review 0, code-review 2, code-reviewer 3 (1 bug); na rodada 1
+  corrijo o bug e um estilo, o resto vai como achado não corrigido").
 - **Parou esperando algo:** antes de encerrar num "pare e pergunte", diga o que espera
   (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, as opções e
   uma recomendação.
@@ -58,8 +60,8 @@ nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
 
 Fora desses momentos, não avise. Mensagens curtas, com o link da issue ou do PR. Nunca imprima
 a URL do webhook. Se o script avisar que o segredo não existe, os avisos não estão chegando:
-siga com a tarefa e cite isso no retorno à sessão principal. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e
-só no `#bme-agentes`; nunca poste pelo conector.
+siga com a tarefa e cite isso no retorno à sessão principal. Para ler a resposta, use só as
+ferramentas de leitura do conector do Slack, e só no `#bme-agentes`; nunca poste pelo conector.
 
 ## Antes de escrever código
 

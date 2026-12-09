@@ -46,6 +46,11 @@ das notificações das integrações.
 - Antes do merge, o humano cria o webhook do `#bme-agentes` e o guarda no item
   `bme-agentes-webhook`. Sem o item, o script só avisa no stderr e sai com 0, e nenhum aviso
   chega; os agentes citam isso no retorno à sessão principal.
-- O webhook antigo (`bme-slack-webhook`) deixa de ser usado pelo script; o humano pode
-  revogá-lo no app do Slack.
+- Transição: como o `code-reviewer` roda o script de `origin/main`, os avisos dele vão para o
+  `#bme-dev` (webhook antigo) até o merge, e continuam indo num checkout cujo `origin/main`
+  local não foi atualizado com `git fetch`. Depois do merge e do fetch dos checkouts em uso, o
+  webhook antigo (`bme-slack-webhook`) deixa de ser usado; revogá-lo no app do Slack faz um
+  checkout desatualizado falhar de forma visível (saída 1) em vez de postar no canal errado.
+- "Versão de `origin/main`" quer dizer a ref local: protege contra a branch em revisão, não
+  contra quem já executa código na mesma máquina e pode mover a ref.
 - Mudar o canal ou os momentos dos avisos pede uma ADR nova.
