@@ -141,7 +141,16 @@ def test_docs_only_diff_skips_security_review(repo: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", [".claude/agents/x.md", "CLAUDE.md", "claude.md", "sub/AGENTS.md", "p/skills/SKILL.md"]
+    "path",
+    [
+        ".claude/agents/x.md",
+        "CLAUDE.md",
+        "claude.md",
+        "sub/AGENTS.md",
+        "p/skills/SKILL.md",
+        "docs/fluxo-agentes.md",
+        "docs/avisos-slack.md",
+    ],
 )
 def test_agent_config_markdown_needs_security_review(repo: Path, path: str) -> None:
     commit(repo, path)

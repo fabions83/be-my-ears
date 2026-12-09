@@ -6,8 +6,8 @@ atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /securi
 dispensado quando o diff só tem Markdown de documentação.
 
 O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
-(CLAUDE.md, passo 4 do fluxo), não deixa rastro que o hook consiga ler: quem a confere é o
-humano, pelo corpo do PR.
+(`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook consiga ler: quem
+a confere é o humano, pelo corpo do PR.
 
 Subcomandos (ligados em .claude/settings.json):
 
@@ -59,6 +59,8 @@ MAX_BODY_CHARS = 1_000_000
 # Markdown que configura agentes não conta como "só documentação".
 AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 AGENT_FILES = frozenset({"claude.md", "claude.local.md", "agents.md", "skill.md"})
+# Docs do fluxo de agentes, lidos sob demanda (ADR-0007): também configuram agentes.
+AGENT_PATHS = frozenset({"docs/fluxo-agentes.md", "docs/avisos-slack.md"})
 
 # Flags aceitas na forma canônica: VALUE_FLAGS recebem um valor, SWITCH_FLAGS não.
 VALUE_FLAGS = frozenset(
@@ -120,7 +122,10 @@ def markers_dir(cwd: Path, sha: str) -> Path:
 def is_plain_doc(path: str) -> bool:
     parts = [part.lower() for part in Path(path).parts]
     return (
-        path.endswith(".md") and not AGENT_DIRS.intersection(parts) and parts[-1] not in AGENT_FILES
+        path.endswith(".md")
+        and not AGENT_DIRS.intersection(parts)
+        and parts[-1] not in AGENT_FILES
+        and "/".join(parts) not in AGENT_PATHS
     )
 
 

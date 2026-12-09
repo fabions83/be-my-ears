@@ -1,7 +1,8 @@
 # ADR-0003: Fluxo de agentes (sessão principal delega ao `implementer`; `code-reviewer` obrigatório)
 
 - **Status:** aceita (avisos no Slack substituídos pela ADR-0004; foco das revisões definido
-  e frase sobre a ordem delas substituída pela ADR-0005; retomada detalhada pela ADR-0006)
+  e frase sobre a ordem delas substituída pela ADR-0005; retomada detalhada pela ADR-0006;
+  regras do fluxo movidas do `CLAUDE.md` pela ADR-0007)
 - **Data:** 2026-12-08
 - **Issue:** BME-11 (decisão tomada na BME-10)
 
@@ -32,7 +33,8 @@ raciocínio de quem implementou.
    exceção e fica registrado no PR.
 4. Ordem das revisões por convenção: `/security-review`, `/code-review`, `code-reviewer`. Pode
    ser trocada sem ADR nova (frase substituída pela ADR-0005); o hook não a confere. No
-   máximo 2 rodadas livres de correção (CLAUDE.md, passo 5 do fluxo).
+   máximo 2 rodadas livres de correção (hoje em `.claude/agents/implementer.md`, "Limite de
+   rodadas"; ADR-0007).
 
 ## Alternativas consideradas
 
