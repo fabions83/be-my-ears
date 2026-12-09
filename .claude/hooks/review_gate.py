@@ -276,11 +276,12 @@ def parse_canonical(command: str) -> PrCommand | str:
 
 
 def mentions_review(body: str, review: str) -> bool:
-    """O corpo cita a revisão como palavra inteira (`code-review` não conta em `code-reviewer`).
+    r"""O corpo cita a revisão como palavra inteira (`code-review` não conta em `code-reviewer`).
 
-    Só letras, dígitos e hífen colam na palavra: `_code-review_` (itálico) conta.
+    Só letras (inclusive acentuadas), dígitos e hífen colam na palavra: `_code-review_`
+    (itálico) conta, `code-reviewé` não. `[^\W_]` é "caractere de palavra, menos o `_`".
     """
-    pattern = rf"(?<![A-Za-z0-9-]){re.escape(review)}(?![A-Za-z0-9-])"
+    pattern = rf"(?<![^\W_])(?<!-){re.escape(review)}(?![^\W_])(?!-)"
     return re.search(pattern, body, re.IGNORECASE) is not None
 
 
@@ -347,8 +348,9 @@ def gate_problems(command: str, cwd: Path) -> list[str]:
         if absent:
             listed = " e ".join(f"/{r}" for r in absent)
             problems.append(
-                f"o corpo do PR precisa resumir os achados de {listed} "
-                "(o hook só confere que a revisão é citada)."
+                f"o corpo do PR precisa resumir os achados de {listed}. O hook só confere que "
+                "cada revisão é citada pelo nome exato, como palavra inteira (ex.: /code-review; "
+                "code-reviewer não conta)."
             )
     return problems
 

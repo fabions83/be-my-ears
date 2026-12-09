@@ -44,8 +44,9 @@ data/cache/
 *.th
 *.onnx
 
-# Claude Code: configurações pessoais
+# Claude Code: configurações pessoais e worktrees dos agentes (`isolation: "worktree"`)
 .claude/settings.local.json
+.claude/worktrees/
 
 # Sistema
 .DS_Store
