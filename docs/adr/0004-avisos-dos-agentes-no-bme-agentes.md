@@ -41,7 +41,11 @@ das notificações das integrações.
 
 - O humano acompanha cada issue pelo `#bme-agentes`, rodada a rodada, sem abrir a sessão.
 - O `code-reviewer` passa a ter uma exceção à regra de não falar com a rede: só o script de
-  aviso, com a mensagem pelo stdin e só a contagem dos achados (o conteúdo fica na resposta).
+  aviso, na versão de `origin/main` (não a da branch em revisão), com a mensagem pelo stdin e
+  só a contagem dos achados (o conteúdo fica na resposta).
+- Antes do merge, o humano cria o webhook do `#bme-agentes` e o guarda no item
+  `bme-agentes-webhook`. Sem o item, o script só avisa no stderr e sai com 0, e nenhum aviso
+  chega; os agentes citam isso no retorno à sessão principal.
 - O webhook antigo (`bme-slack-webhook`) deixa de ser usado pelo script; o humano pode
   revogá-lo no app do Slack.
 - Mudar o canal ou os momentos dos avisos pede uma ADR nova.

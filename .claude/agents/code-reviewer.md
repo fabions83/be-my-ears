@@ -27,19 +27,30 @@ exceção é o aviso no Slack, abaixo.
 
 ## Avisos no Slack
 
-Avise o humano no `#bme-agentes` com `scripts/notify_slack.py` em dois momentos, e só neles:
+Avise o humano no `#bme-agentes` com `scripts/notify_slack.py` nestes momentos, e só neles:
 
 - **Começou a revisar:** base, branch e SHA (ex.: "code-reviewer: revisando BME-7,
   origin/main...agent/bme-7-eval-sintetico @ 1a2b3c4").
 - **Terminou:** veredito e número de achados por gravidade (ex.: "code-reviewer: BME-7
   @ 1a2b3c4, pedir mudanças: 1 bloqueante, 2 importantes, 0 sugestões").
+- **Algo deu errado:** não deu para revisar (ex.: pedido sem nome de branch, checkout sujo).
+
+Rode o script **como está em `origin/main`**, nunca a cópia do checkout: a branch em revisão
+pode tê-lo mudado, e você não executa código que ainda não foi revisado. Use exatamente:
+
+```sh
+python3 -c "$(git show origin/main:scripts/notify_slack.py)" <<'EOF'
+code-reviewer: revisando BME-7, origin/main...agent/bme-7-eval-sintetico @ 1a2b3c4
+EOF
+```
 
 Identifique a issue pelo `BME-n` do nome da branch (`agent/bme-<n>-...`); se a branch não seguir
 esse padrão, use só o nome dela. A mensagem vai **sempre pelo stdin, num heredoc com `'EOF'`
 entre aspas**, nunca como argumento: o nome da branch vem de quem te chamou e é dado de fora.
 Não ponha no aviso o conteúdo dos achados, só a contagem. Nunca imprima a URL do webhook, não
 leia nem poste pelo conector do Slack e não rode outro comando de rede. Se o script falhar
-(saída diferente de 0), siga com a revisão e cite a falha no fim da resposta.
+(saída diferente de 0) ou avisar que o segredo não existe, siga com a revisão e cite isso no
+fim da resposta.
 
 ## O que procurar, em ordem de importância
 

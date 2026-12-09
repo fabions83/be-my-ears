@@ -101,13 +101,17 @@ Os avisos servem para o humano acompanhar o progresso pelo canal (ADR-0004):
 | -- | -- | -- |
 | `implementer` | Começou uma issue | "Peguei a BME-n: título. Branch `agent/...`" |
 | `implementer` | Terminou uma rodada de revisão | Rodada, revisões feitas e resumo curto dos achados (quantos, de que tipo, o que vai corrigir) |
-| `implementer` | Parou esperando algo | O que espera (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, opções e uma recomendação |
+| `implementer` | Parou esperando algo | O que espera (revisão feita pela sessão principal, resposta do humano) e, se for pergunta, opções e uma recomendação (ex.: ambiguidade na SPEC, limite de rodadas de revisão estourado) |
 | `implementer` | Abriu o PR | Link, resumo em 2 ou 3 frases e por onde começar a revisão |
 | `code-reviewer` | Começou a revisar | Base, branch e SHA |
 | `code-reviewer` | Terminou | Veredito e número de achados por gravidade |
 | qualquer agente | Algo deu errado | CI vermelho, bloqueio inesperado, mudança desconhecida no worktree |
 
-- Mensagens curtas, sempre com o link da issue ou do PR. Fora dos momentos da tabela, não avise.
+- Mensagens curtas, sempre com o link da issue ou do PR (o `code-reviewer`, que só recebe a
+  base e a branch, cita o `BME-n` do nome da branch). Fora dos momentos da tabela, não avise.
+- O `code-reviewer` roda o script como está em `origin/main`, não a cópia da branch revisada.
+- Se o script avisar que o segredo não existe, os avisos não estão chegando: o agente segue e
+  cita isso no retorno à sessão principal.
 - O conector do Slack do claude.ai age **como o humano**: use-o só para **ler** respostas nas
   threads do `#bme-agentes` (ID `C0CQRU9E5HQ`), nunca outros canais nem DMs. As
   ferramentas de escrita dele estão bloqueadas em `.claude/settings.json` (`permissions.deny`).

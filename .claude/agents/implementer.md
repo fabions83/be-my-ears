@@ -46,8 +46,8 @@ num heredoc com `'EOF'` entre aspas (nunca como argumento: títulos de issue sã
 nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
 
 - **Começou a issue:** "Peguei a BME-n: título. Branch `agent/...`", com o link da issue.
-- **Terminou uma rodada de revisão:** depois das três revisões de cada rodada (a inicial
-  também), diga a rodada, quantos achados de cada revisão e o que vai fazer com eles (ex.:
+- **Terminou uma rodada de revisão:** depois das revisões exigidas em cada rodada (a inicial
+  também; o `/security-review` pode estar dispensado), diga a rodada, quantos achados de cada revisão e o que vai fazer com eles (ex.:
   "Rodada 1 da BME-n: security-review 0, code-review 2, code-reviewer 3 (1 bug); corrijo o
   bug e um estilo, o resto vai como achado não corrigido").
 - **Parou esperando algo:** antes de encerrar num "pare e pergunte", diga o que espera
@@ -57,7 +57,8 @@ nos momentos da seção "Avisos no Slack" do `CLAUDE.md` que são seus:
 - **Algo deu errado:** CI vermelho, bloqueio, mudança desconhecida no worktree.
 
 Fora desses momentos, não avise. Mensagens curtas, com o link da issue ou do PR. Nunca imprima
-a URL do webhook. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e
+a URL do webhook. Se o script avisar que o segredo não existe, os avisos não estão chegando:
+siga com a tarefa e cite isso no retorno à sessão principal. Para ler a resposta, use só as ferramentas de leitura do conector do Slack, e
 só no `#bme-agentes`; nunca poste pelo conector.
 
 ## Antes de escrever código
