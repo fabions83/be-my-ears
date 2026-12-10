@@ -1,6 +1,6 @@
 # be-my-ears — Especificação do Produto
 
-> Status: **v1.1 — aprovada** (2026-12-08).
+> Status: **v1.2 — aprovada** (2026-12-09).
 > Este documento é o contrato que os agentes recebem. Se algo não está aqui, não é requisito.
 
 ## 1. Problema
@@ -56,12 +56,13 @@ Aplicação web local (servidor Python + página em `localhost`). Sem contas, se
 ### 5.2 Eval sintético (automático, roda no CI/local)
 MIDIs conhecidos renderizados em áudio, com dois cenários:
 
-| Cenário | Descrição | Meta inicial | Meta MVP |
+| Cenário | Descrição | Baseline do M2 (ADR-0012) | Meta MVP |
 |---|---|---|---|
-| A — teclado isolado | piano, órgão e synth sintetizados sozinhos | medir baseline | ≥ 0,85 |
-| B — mix com banda | o mesmo teclado mixado com bateria, baixo, guitarra e voz | medir baseline | ≥ 0,60 |
+| A — teclado isolado | piano, órgão e synth sintetizados sozinhos | 0,565 | ≥ 0,85 |
+| B — mix com banda | o mesmo teclado mixado com bateria, baixo, guitarra e voz | 0,358 | ≥ 0,50 |
 
-As metas do cenário B serão recalibradas depois do baseline (ver ADR-0001).
+O baseline é o da combinação escolhida para o M2 (`htdemucs` "other" + Basic Pitch,
+ADR-0012). A meta MVP do cenário B foi recalibrada com ele, de ≥ 0,60 para ≥ 0,50 (ADR-0013).
 Toda mudança no pipeline deve reportar o delta de F1 nos dois cenários no PR.
 
 ### 5.3 Aceitação real (manual, pelo dono)

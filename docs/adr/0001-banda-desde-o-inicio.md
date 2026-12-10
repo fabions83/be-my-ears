@@ -1,6 +1,6 @@
 # ADR-0001: Mirar mix com banda desde o início
 
-- **Status:** aceita
+- **Status:** aceita (meta do cenário B recalibrada para ≥ 0,50 pela ADR-0013)
 - **Data:** 2026-12-05
 - **Issue:** BME-2
 

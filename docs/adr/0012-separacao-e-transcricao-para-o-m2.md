@@ -1,6 +1,6 @@
 # ADR-0012: Demucs `htdemucs` (stem "other") + Basic Pitch para o M2
 
-- **Status:** aceita
+- **Status:** aceita (proposta de recalibrar a meta do cenário B decidida pela ADR-0013)
 - **Data:** 2026-12-09
 - **Issue:** BME-8
 
