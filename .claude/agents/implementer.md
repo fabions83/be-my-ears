@@ -36,7 +36,8 @@ Todo "pare e pergunte" deste arquivo segue esta forma, com estas exceções:
   como SHA o do seu último commit, e não o `HEAD`, e liste os commits desconhecidos.
 - Fora da sua branch (antes de criá-la, ou na retomada antes de entrar nela): não commite
   nada; devolva a pergunta e os dados de retomada que recebeu (branch, pasta, SHA, rodada e
-  avisos enviados), se houver.
+  avisos enviados), se houver. Sem dados, a linha vai assim mesmo (ex.: `Dados de retomada:
+  nenhum, ainda fora da branch`).
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
 worktree de agente liberado nas três condições de `docs/fluxo-agentes.md`, "Retomar"), a
@@ -176,8 +177,8 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
    correções, push, PR, Slack e Linear) até o PR estar aberto. Se a sua mensagem final não
    tiver uma linha começando com `PR: <link>` ou `Dados de retomada:`, o hook `SubagentStop`
-   (`review_gate.py stop`, ADR-0011) pede uma vez que você continue: siga do passo em que
-   estava.
+   (`review_gate.py stop`, ADR-0011) pede que você continue (até três vezes por agente): siga
+   do passo em que estava.
 
    Rode os skills sem alvo ou com o nome da sua branch como alvo (ex.: `/code-review
    agent/bme-7-eval-sintetico`), com o `HEAD` nela. Com a branch como alvo, a revisão só conta

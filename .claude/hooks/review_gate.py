@@ -5,9 +5,10 @@ Regra: um PR só é criado depois de /code-review e /security-review terem rodad
 atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /security-review é
 dispensado quando o diff só tem Markdown de documentação.
 
-O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
-(`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook consiga ler: quem
-a confere é o humano, pelo corpo do PR.
+No PR, o hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também
+obrigatória (`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook
+consiga ler: quem a confere é o humano, pelo corpo do PR. O subcomando `stop` cuida de outra
+coisa: da parada do `implementer` antes do PR (ADR-0011).
 
 Subcomandos (ligados em .claude/settings.json):
 
@@ -16,8 +17,10 @@ Subcomandos (ligados em .claude/settings.json):
           `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
   stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem uma
-          linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede uma vez que ele
-          continue (ADR-0011). O `stop_hook_active` impede o loop: a segunda parada passa.
+          linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede que ele
+          continue (ADR-0011). Um contador por agente, em
+          `<git-common-dir>/be-my-ears/stops/<agent_id>`, limita a STOP_MAX_BLOCKS pedidos:
+          depois disso a parada passa, e não há loop.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -92,9 +95,15 @@ API_WRITE_RE = re.compile(
 # texto, ou um link de outro PR, não conta como parada de propósito.
 STOP_AGENT = "implementer"
 STOP_MARKER_RE = re.compile(
-    r"^[\s>*#_-]*(?:dados de retomada\b|pr:[*_]*\s*<?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    r"^[\s>*#_\-\d.)]*"  # recuo, citação, título, ênfase, lista (inclusive numerada)
+    r"(?:dados de retomada\b"
+    r"|pr:[*_]*\s*(?:\[[^\]\n]*\]\()?<?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
+# Quantas vezes, no máximo, o hook pede que o mesmo agente continue. Uma só não basta: o
+# agente pode parar depois do /security-review e de novo depois do /code-review.
+STOP_MAX_BLOCKS = 3
+AGENT_ID_RE = re.compile(r"^[\w-]{1,128}$")
 STOP_REASON = (
     "Hook de parada do implementer (.claude/hooks/review_gate.py, ADR-0011): você ia encerrar "
     "sem uma linha começando com `PR: <link>` nem com `Dados de retomada`. Se acabou de rodar "
@@ -143,9 +152,13 @@ def abbrev(cwd: Path, ref: str) -> str | None:
         return None
 
 
-def markers_dir(cwd: Path, sha: str) -> Path:
+def state_dir(cwd: Path) -> Path:
     common = Path(git(cwd, "rev-parse", "--git-common-dir"))
-    return (common if common.is_absolute() else cwd / common) / "be-my-ears" / "reviews" / sha
+    return (common if common.is_absolute() else cwd / common) / "be-my-ears"
+
+
+def markers_dir(cwd: Path, sha: str) -> Path:
+    return state_dir(cwd) / "reviews" / sha
 
 
 def is_plain_doc(path: str) -> bool:
@@ -211,10 +224,14 @@ def review_in_event(data: dict[str, object]) -> tuple[str, str] | None:
 
 
 def current_branch(cwd: Path) -> str | None:
+    """Nome da branch do HEAD. Sem `--short`, que vira `heads/<nome>` se uma tag tiver o
+    mesmo nome."""
     try:
-        return git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
+        ref = git(cwd, "symbolic-ref", "--quiet", "HEAD")
     except GitError:
         return None
+    prefix = "refs/heads/"
+    return ref[len(prefix) :] if ref.startswith(prefix) else None
 
 
 def reviews_head(args: str, cwd: Path) -> bool:
@@ -429,18 +446,41 @@ def cmd_gate() -> int:
 # --- stop --------------------------------------------------------------------------------
 
 
+def take_stop_block(data: dict[str, object]) -> bool:
+    """Conta mais um pedido para este agente; False se o limite já foi atingido.
+
+    Sem `agent_id` válido ou fora de um repositório git, não há onde contar: vale o
+    `stop_hook_active` (um pedido só, enquanto o agente não tiver continuado por um hook)."""
+    agent_id = field(data, "agent_id")
+    try:
+        if not AGENT_ID_RE.match(agent_id):
+            raise GitError("agent_id inválido")
+        counter = state_dir(event_cwd(data)) / "stops" / agent_id
+    except GitError:
+        return data.get("stop_hook_active") is False
+    try:
+        used = int(counter.read_text().strip() or 0)
+    except (OSError, ValueError):
+        used = 0
+    if used >= STOP_MAX_BLOCKS:
+        return False
+    counter.parent.mkdir(parents=True, exist_ok=True)
+    counter.write_text(f"{used + 1}\n")
+    return True
+
+
 def stop_block_reason(data: dict[str, object]) -> str | None:
     """Motivo para o `implementer` continuar, ou None se ele pode encerrar."""
     if field(data, "hook_event_name") != "SubagentStop":
         return None
     if field(data, "agent_type") != STOP_AGENT:
         return None
-    if data.get("stop_hook_active") is not False:
-        return None  # já continuou por causa deste hook (ou o campo falta): deixa encerrar
     message = data.get("last_assistant_message")
     if not isinstance(message, str):
         return None  # campo ausente (outra versão do Claude Code): falha aberta, ADR-0011
-    return None if STOP_MARKER_RE.search(message) else STOP_REASON
+    if STOP_MARKER_RE.search(message):
+        return None
+    return STOP_REASON if take_stop_block(data) else None
 
 
 def cmd_stop() -> int:

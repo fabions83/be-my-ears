@@ -502,6 +502,13 @@ def test_record_ignores_missing_cwd(tmp_path: Path) -> None:
     assert result.stderr == ""
 
 
+def test_branch_target_counts_when_a_tag_has_the_same_name(code_repo: Path) -> None:
+    run_git(code_repo, "tag", "feature", "main")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 0
+
+
 def test_review_with_level_and_flags_is_recorded(code_repo: Path) -> None:
     record(code_repo, "code-review", "high --max-findings 5 --fix")
     record(code_repo, "security-review")
@@ -527,8 +534,14 @@ PR_LINK = "https://github.com/dono/repo/pull/12"
 
 
 def stop(
-    message: str | None, *, agent: str = "implementer", active: object = False
+    message: str | None,
+    *,
+    agent: str = "implementer",
+    active: object = False,
+    agent_id: str | None = None,
+    cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
+    """Sem agent_id, o hook não conta e usa o stop_hook_active (um pedido só)."""
     payload: dict[str, object] = {
         "hook_event_name": "SubagentStop",
         "agent_type": agent,
@@ -536,7 +549,9 @@ def stop(
     }
     if message is not None:
         payload["last_assistant_message"] = message
-    return hook("stop", payload, Path.cwd())
+    if agent_id is not None:
+        payload["agent_id"] = agent_id
+    return hook("stop", payload, cwd or Path.cwd())
 
 
 def blocks(result: subprocess.CompletedProcess[str]) -> bool:
@@ -572,6 +587,8 @@ def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: 
         f"PR: {PR_LINK}",
         f"Resumo.\n\n**PR:** <{PR_LINK}>",
         f"- pr: {PR_LINK}",
+        f"PR: [#12]({PR_LINK})",
+        f"1. PR: {PR_LINK}",
         "Pergunta: A ou B?\n\nDados de retomada: branch agent/bme-1-x, SHA abc123.",
         "## DADOS DE RETOMADA\n- branch x",
     ],
@@ -585,8 +602,35 @@ def test_missing_last_message_fails_open() -> None:
 
 
 @pytest.mark.parametrize("active", [True, None, "false"])
-def test_second_stop_always_passes(active: object) -> None:
+def test_without_agent_id_second_stop_always_passes(active: object) -> None:
     assert not blocks(stop("## Security Review", active=active))
+
+
+def test_counter_allows_a_few_blocks_per_agent_then_lets_it_stop(repo: Path) -> None:
+    report = "## Code Review\n\nNada encontrado."
+    # stop_hook_active verdadeiro não libera: é o caso da segunda parada (BME-21).
+    results = [stop(report, agent_id="a1", active=True, cwd=repo) for _ in range(4)]
+    assert [blocks(r) for r in results] == [True, True, True, False]
+    assert blocks(stop(report, agent_id="a2", cwd=repo))  # outro agente, outra conta
+    counter = Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears/stops/a1"
+    assert counter.read_text().strip() == "3"
+
+
+def test_marker_line_does_not_spend_the_counter(repo: Path) -> None:
+    assert not blocks(stop(f"PR: {PR_LINK}", agent_id="a1", cwd=repo))
+    assert not (Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears").exists()
+
+
+@pytest.mark.parametrize("agent_id", ["../fora", "a/b", "", "x" * 200])
+def test_invalid_agent_id_falls_back_to_stop_hook_active(repo: Path, agent_id: str) -> None:
+    assert blocks(stop("relatório", agent_id=agent_id, cwd=repo))
+    assert not blocks(stop("relatório", agent_id=agent_id, active=True, cwd=repo))
+    assert not (repo.parent / "fora").exists()
+
+
+def test_outside_git_falls_back_to_stop_hook_active(tmp_path: Path) -> None:
+    assert blocks(stop("relatório", agent_id="a1", cwd=tmp_path))
+    assert not blocks(stop("relatório", agent_id="a1", active=True, cwd=tmp_path))
 
 
 @pytest.mark.parametrize(

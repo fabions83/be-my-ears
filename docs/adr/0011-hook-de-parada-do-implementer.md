@@ -14,10 +14,11 @@ contenha só o relatório, e o agente obedece e encerra o turno. Texto no `imple
 resolveu.
 
 O Claude Code dispara o evento `SubagentStop` quando um subagente vai encerrar. O hook recebe
-o tipo do agente (`agent_type`), a última mensagem dele (`last_assistant_message`) e o
-`stop_hook_active`, que vem verdadeiro quando o agente já continuou por causa de um hook de
-parada. Respondendo `{"decision": "block", "reason": ...}`, o hook faz o agente continuar com
-o motivo como instrução.
+o tipo do agente (`agent_type`), o identificador dele (`agent_id`), a última mensagem
+(`last_assistant_message`) e o `stop_hook_active`, que vem verdadeiro quando o agente já
+continuou por causa de um hook de parada (e continua verdadeiro dali em diante).
+Respondendo `{"decision": "block", "reason": ...}`, o hook faz o agente continuar com o motivo
+como instrução.
 
 ## Decisão
 
@@ -29,10 +30,13 @@ o motivo como instrução.
    propósito, que encerre de novo com a pergunta e os dados de retomada. Só o início da linha
    conta: um relatório de revisão que cite essas palavras ou outro PR no meio do texto não
    libera a parada.
-2. **Sem loop.** Com `stop_hook_active` verdadeiro (ou ausente), o hook sempre deixa
-   encerrar: ele bloqueia no máximo uma vez a cada vez que o agente é chamado ou retomado.
-   Sem `last_assistant_message`, ou com erro no hook, também deixa encerrar (falha aberta),
-   ao contrário do `gate`, que falha fechado: prender o agente é pior que uma parada a mais.
+2. **Sem loop.** O hook conta os pedidos por agente, num arquivo em
+   `<git-common-dir>/be-my-ears/stops/<agent_id>`, e pede no máximo três vezes; depois deixa
+   encerrar. Um pedido só não bastaria: o `stop_hook_active` fica verdadeiro depois do
+   primeiro, e o agente pode parar de novo depois do `/code-review`. Sem `agent_id` válido ou
+   fora de um repositório, vale o `stop_hook_active` (um pedido só). Sem
+   `last_assistant_message`, ou com erro no hook, ele deixa encerrar (falha aberta), ao
+   contrário do `gate`, que falha fechado: prender o agente é pior que uma parada a mais.
 3. **Retomada prevista (opção C, como reserva).** Se o `implementer` ainda encerrar sem PR e
    sem pergunta, a sessão principal o retoma com `SendMessage`, sem perguntar ao humano
    (`docs/fluxo-agentes.md`, "Parada sem PR nem pergunta").
@@ -46,7 +50,9 @@ sem alvo contava, e rodar o skill com a branch como alvo, que é natural para o 
 o gate bloqueando o PR sem motivo. A revisão com a branch como alvo conta quando o `HEAD` está
 nessa branch e `origin/<branch>` não existe ou também está no `HEAD`. Não está garantido se o
 skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo commit. Outro
-alvo continua sem contar.
+alvo continua sem contar. Limite: o hook olha a cópia local de `origin/<branch>`, sem rede;
+se a branch publicada andou sem `git fetch`, o marcador pode valer para um commit que o skill
+não leu. No fluxo do `implementer`, só ele publica a branch, e as revisões vêm antes do push.
 
 ## Alternativas consideradas
 
@@ -59,7 +65,7 @@ alvo continua sem contar.
   ainda precisaria de outro sinal para a parada com pergunta. A última mensagem dá os dois
   sinais sem rede.
 - **Bloquear sempre que faltar o PR** — prenderia o agente numa parada legítima com pergunta,
-  ou em loop; o `stop_hook_active` e as palavras "dados de retomada" evitam isso.
+  ou em loop; o contador por agente e as linhas `PR:` e `Dados de retomada` evitam isso.
 
 ## Consequências
 
@@ -69,7 +75,7 @@ alvo continua sem contar.
   parada legítima sem elas custa uma volta a mais do agente, não um erro. O contrário também
   pode acontecer: um relatório de revisão com uma linha que comece com essas palavras (ex.:
   num diff que mexe neste fluxo) libera a parada. Nesse caso, a retomada da opção C cobre.
-- O hook lê campos do evento `SubagentStop` do Claude Code (`agent_type`,
+- O hook lê campos do evento `SubagentStop` do Claude Code (`agent_type`, `agent_id`,
   `last_assistant_message`, `stop_hook_active`). Se uma versão futura mudar esses campos, o
   hook deixa de bloquear (falha aberta) e a opção C continua valendo.
 - Como as definições, o hook vale a partir do checkout da sessão principal (ADR-0006): a
