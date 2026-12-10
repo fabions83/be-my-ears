@@ -23,8 +23,8 @@ pior timbre, ≈ 0,24 até no cenário A) e a separação em cascata ou a combin
 ## Decisão
 
 A meta MVP do cenário B passa a ser **F1 de notas ≥ 0,50**. A meta do cenário A continua
-≥ 0,85. A decisão é do dono do projeto (2026-12-09), que aprovou a proposta do PR da BME-8; a
-SPEC §5.2 foi atualizada.
+≥ 0,85. A decisão é do dono do projeto (2026-12-09), que aprovou a proposta do PR da BME-8 e a
+registrou na issue BME-27; a SPEC §5.2 foi atualizada.
 
 ## Alternativas consideradas
 
