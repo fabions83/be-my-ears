@@ -23,22 +23,30 @@ o motivo como instrução.
 
 1. **Trava pelo harness (opção A da issue).** Um hook `SubagentStop`, com matcher
    `implementer` em `.claude/settings.json`, roda `review_gate.py stop`. Se a última
-   mensagem do `implementer` não traz o link de um PR (`github.com/<dono>/<repo>/pull/<n>`)
-   nem as palavras "dados de retomada", o hook pede que ele continue do passo em que estava,
-   ou, se parou de propósito, que encerre de novo com a pergunta e os dados de retomada.
+   mensagem do `implementer` não tem uma linha que comece (depois de marcas de Markdown) com
+   `PR: <link do PR>` (`https://github.com/<dono>/<repo>/pull/<n>`) ou com
+   `Dados de retomada`, o hook pede que ele continue do passo em que estava, ou, se parou de
+   propósito, que encerre de novo com a pergunta e os dados de retomada. Só o início da linha
+   conta: um relatório de revisão que cite essas palavras ou outro PR no meio do texto não
+   libera a parada.
 2. **Sem loop.** Com `stop_hook_active` verdadeiro (ou ausente), o hook sempre deixa
    encerrar: ele bloqueia no máximo uma vez a cada vez que o agente é chamado ou retomado.
-   Erro no hook também deixa encerrar (falha aberta), ao contrário do `gate`, que falha
-   fechado: prender o agente é pior que uma parada a mais.
+   Sem `last_assistant_message`, ou com erro no hook, também deixa encerrar (falha aberta),
+   ao contrário do `gate`, que falha fechado: prender o agente é pior que uma parada a mais.
 3. **Retomada prevista (opção C, como reserva).** Se o `implementer` ainda encerrar sem PR e
    sem pergunta, a sessão principal o retoma com `SendMessage`, sem perguntar ao humano
    (`docs/fluxo-agentes.md`, "Parada sem PR nem pergunta").
-4. O `implementer.md` passa a pedir as palavras "Dados de retomada" na mensagem final de
-   toda parada e o link do PR na mensagem final depois de abri-lo.
+4. O `implementer.md` passa a pedir a linha `Dados de retomada:` na mensagem final de toda
+   parada e a linha `PR: <link>` em toda mensagem final depois de abrir o PR, inclusive nas
+   retomadas (ex.: CI vermelho).
 
-Na mesma issue, o `record` do hook passa a registrar a revisão feita com o nome da branch
-atual como alvo (ex.: `/code-review agent/bme-21-...`), quando o `HEAD` está nessa branch:
-ela cobre o mesmo commit que a revisão sem alvo. Outro alvo continua sem contar.
+Na mesma issue, a pedido do humano, o `record` do hook passa a registrar a revisão feita com
+o nome da branch atual como alvo (ex.: `/code-review agent/bme-21-...`). Antes, só a revisão
+sem alvo contava, e rodar o skill com a branch como alvo, que é natural para o agente, deixava
+o gate bloqueando o PR sem motivo. A revisão com a branch como alvo conta quando o `HEAD` está
+nessa branch e `origin/<branch>` não existe ou também está no `HEAD`. Não está garantido se o
+skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo commit. Outro
+alvo continua sem contar.
 
 ## Alternativas consideradas
 
@@ -57,8 +65,10 @@ ela cobre o mesmo commit que a revisão sem alvo. Outro alvo continua sem contar
 
 - A parada depois de uma revisão vira uma continuação automática, sem a sessão principal nem
   o humano. Se o modelo encerrar de novo logo em seguida, a retomada da opção C cobre.
-- O hook só reconhece a parada de propósito pelas palavras "dados de retomada" ou pelo link
-  do PR: uma parada legítima sem elas custa uma volta a mais do agente, não um erro.
+- O hook só reconhece a parada de propósito pelas linhas `PR:` e `Dados de retomada`: uma
+  parada legítima sem elas custa uma volta a mais do agente, não um erro. O contrário também
+  pode acontecer: um relatório de revisão com uma linha que comece com essas palavras (ex.:
+  num diff que mexe neste fluxo) libera a parada. Nesse caso, a retomada da opção C cobre.
 - O hook lê campos do evento `SubagentStop` do Claude Code (`agent_type`,
   `last_assistant_message`, `stop_hook_active`). Se uma versão futura mudar esses campos, o
   hook deixa de bloquear (falha aberta) e a opção C continua valendo.

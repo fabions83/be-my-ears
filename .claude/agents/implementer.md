@@ -21,8 +21,9 @@ branch, a pasta do worktree, o SHA do último commit, a rodada de revisão atual
 avisos "peguei" e "plano" você já enviou no Slack (ex.: "peguei e plano enviados"; "parou" e
 "deu errado" não entram). Se as checagens (ruff, pyright, pytest) não passam nesse ponto, o
 commit pode sair assim mesmo, com a mensagem começando por `WIP:`; ele não conta como rodada
-de correção. Escreva os dados com as palavras "Dados de retomada" na mensagem final: é por
-elas (ou pelo link do PR) que o hook de parada sabe que você encerra de propósito (ADR-0011).
+de correção. Na mensagem final, ponha os dados numa linha que comece com `Dados de retomada:`:
+é por ela (ou pela linha `PR: <link>`) que o hook de parada sabe que você encerra de propósito
+(ADR-0011).
 Todo "pare e pergunte" deste arquivo segue esta forma, com estas exceções:
 
 - Mudança que você não reconhece, ainda não commitada: não descarte e não mexa nela. Se
@@ -173,12 +174,14 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
    **As revisões não encerram a sua tarefa.** Os skills `/security-review` e `/code-review`
    dizem que a resposta final deve conter só o relatório: isso vale para o relatório do skill,
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
-   correções, push, PR, Slack e Linear) até o PR estar aberto. Se você encerrar sem o link do
-   PR nem os dados de retomada na mensagem final, o hook `SubagentStop` (`review_gate.py
-   stop`, ADR-0011) pede uma vez que você continue: siga do passo em que estava.
+   correções, push, PR, Slack e Linear) até o PR estar aberto. Se a sua mensagem final não
+   tiver uma linha começando com `PR: <link>` ou `Dados de retomada:`, o hook `SubagentStop`
+   (`review_gate.py stop`, ADR-0011) pede uma vez que você continue: siga do passo em que
+   estava.
 
    Rode os skills sem alvo ou com o nome da sua branch como alvo (ex.: `/code-review
-   agent/bme-7-eval-sintetico`), com o `HEAD` nela. Outro alvo (número de PR, outra branch,
+   agent/bme-7-eval-sintetico`), com o `HEAD` nela. Com a branch como alvo, a revisão só conta
+   se `origin/<branch>` não existe ou está no `HEAD`. Outro alvo (número de PR, outra branch,
    intervalo) não conta para o hook.
 2. Classifique cada achado das revisões: vulnerabilidade, bug de comportamento, burla de
    trava de processo ou estilo. Uma forma de burlar o hook é burla de trava de processo
@@ -207,8 +210,9 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
    O hook também bloqueia comandos que só *mencionam* a criação de PR num texto (commit,
    comentário): ponha esse texto num arquivo.
 
-5. Avise no Slack: link do PR, resumo em 2 ou 3 frases e por onde começar a revisão. A sua
-   mensagem final à sessão principal também traz o link do PR.
+5. Avise no Slack: link do PR, resumo em 2 ou 3 frases e por onde começar a revisão. Daqui em
+   diante, toda mensagem final sua à sessão principal (inclusive depois de uma retomada, ex.:
+   CI vermelho) tem uma linha `PR: <link do PR>`.
 6. Acompanhe o CI do PR (`gh pr checks`). Ficou vermelho? Avise no Slack com o link e o motivo.
 
 ## Corpo do PR

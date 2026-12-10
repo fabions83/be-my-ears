@@ -478,6 +478,30 @@ def test_branch_target_does_not_count_when_head_is_elsewhere(code_repo: Path) ->
     assert gate(code_repo, PR).returncode == 2
 
 
+def test_branch_target_does_not_count_when_published_branch_is_behind(code_repo: Path) -> None:
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD~1")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
+
+
+def test_branch_target_counts_when_published_branch_is_at_head(code_repo: Path) -> None:
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 0
+
+
+def test_record_ignores_missing_cwd(tmp_path: Path) -> None:
+    payload: dict[str, object] = {
+        "hook_event_name": "PostToolUse",
+        "tool_input": {"skill": "code-review", "args": "feature"},
+    }
+    result = hook("record", payload, tmp_path / "nao-existe")
+    assert result.returncode == 0
+    assert result.stderr == ""
+
+
 def test_review_with_level_and_flags_is_recorded(code_repo: Path) -> None:
     record(code_repo, "code-review", "high --max-findings 5 --fix")
     record(code_repo, "security-review")
@@ -530,26 +554,34 @@ def blocks(result: subprocess.CompletedProcess[str]) -> bool:
     [
         "## Security Review\n\nNenhuma vulnerabilidade encontrada.",
         "",
-        None,
         "Veja https://github.com/dono/repo/pulls",
+        # Relatório que cita as palavras ou outro PR no meio do texto não é parada de propósito.
+        'O diff pede as palavras "Dados de retomada" na mensagem final.',
+        f"Como no {PR_LINK}, nada encontrado.",
+        "+de correção. Escreva os dados com as palavras Dados de retomada",
+        "PR: sem link",
     ],
 )
-def test_implementer_stopping_without_pr_or_resume_data_is_asked_to_continue(
-    message: str | None,
-) -> None:
+def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: str) -> None:
     assert blocks(stop(message))
 
 
 @pytest.mark.parametrize(
     "message",
     [
-        f"PR aberto: {PR_LINK}",
+        f"PR: {PR_LINK}",
+        f"Resumo.\n\n**PR:** <{PR_LINK}>",
+        f"- pr: {PR_LINK}",
         "Pergunta: A ou B?\n\nDados de retomada: branch agent/bme-1-x, SHA abc123.",
-        "DADOS DE RETOMADA",
+        "## DADOS DE RETOMADA\n- branch x",
     ],
 )
-def test_implementer_with_pr_link_or_resume_data_may_stop(message: str) -> None:
+def test_implementer_with_marker_line_may_stop(message: str) -> None:
     assert not blocks(stop(message))
+
+
+def test_missing_last_message_fails_open() -> None:
+    assert not blocks(stop(None))
 
 
 @pytest.mark.parametrize("active", [True, None, "false"])
@@ -557,13 +589,11 @@ def test_second_stop_always_passes(active: object) -> None:
     assert not blocks(stop("## Security Review", active=active))
 
 
-@pytest.mark.parametrize("agent", ["code-reviewer", "eval-runner", "", "implementer-x"])
+@pytest.mark.parametrize(
+    "agent", ["code-reviewer", "eval-runner", "", "implementer-x", "plugin:implementer"]
+)
 def test_other_agents_are_not_held(agent: str) -> None:
     assert not blocks(stop("relatório", agent=agent))
-
-
-def test_plugin_prefixed_implementer_is_held() -> None:
-    assert blocks(stop("relatório", agent="plugin:implementer"))
 
 
 def test_stop_ignores_other_events_and_bad_input() -> None:

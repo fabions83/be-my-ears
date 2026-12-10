@@ -15,9 +15,9 @@ Subcomandos (ligados em .claude/settings.json):
           (sem alvo, ou com o nome da branch atual como alvo), grava um marcador em
           `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
-  stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem link
-          de PR nem dados de retomada na última mensagem, pede uma vez que ele continue
-          (ADR-0011). O `stop_hook_active` impede o loop: a segunda parada sempre passa.
+  stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem uma
+          linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede uma vez que ele
+          continue (ADR-0011). O `stop_hook_active` impede o loop: a segunda parada passa.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -86,18 +86,23 @@ API_WRITE_RE = re.compile(
     r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
 )
 
-# Parada do `implementer` (subcomando stop, ADR-0011): a última mensagem precisa trazer o
-# link do PR aberto ou os dados de retomada de uma parada de propósito.
+# Parada do `implementer` (subcomando stop, ADR-0011): a última mensagem precisa ter uma
+# linha que *comece* com `PR: <link do PR>` ou com `Dados de retomada`. Só no início da linha
+# (depois de marcas de Markdown): um relatório de revisão que cite essas palavras no meio do
+# texto, ou um link de outro PR, não conta como parada de propósito.
 STOP_AGENT = "implementer"
-PR_URL_RE = re.compile(r"github\.com/[\w.-]+/[\w.-]+/pull/\d+")
-RESUME_RE = re.compile(r"dados de retomada", re.IGNORECASE)
+STOP_MARKER_RE = re.compile(
+    r"^[\s>*#_-]*(?:dados de retomada\b|pr:[*_]*\s*<?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    re.IGNORECASE | re.MULTILINE,
+)
 STOP_REASON = (
     "Hook de parada do implementer (.claude/hooks/review_gate.py, ADR-0011): você ia encerrar "
-    "sem o link do PR e sem os dados de retomada. Se acabou de rodar uma revisão (ex.: "
-    "/security-review), o relatório dela não encerra a sua tarefa: siga para o próximo passo "
-    'de "Antes do PR" em .claude/agents/implementer.md (próxima revisão, correções, push, '
-    'PR, Slack e Linear). Se está parando de propósito ("Pare e pergunte"), encerre de novo '
-    "com a pergunta e os dados de retomada."
+    "sem uma linha começando com `PR: <link>` nem com `Dados de retomada`. Se acabou de rodar "
+    "uma revisão (ex.: /security-review), o relatório dela não encerra a sua tarefa: siga "
+    'para o próximo passo de "Antes do PR" em .claude/agents/implementer.md (próxima revisão, '
+    "correções, push, PR, Slack e Linear). Se o PR já está aberto, não abra outro: termine o "
+    "que estava fazendo e encerre com a linha `PR: <link>`. Se está parando de propósito "
+    '("Pare e pergunte"), encerre de novo com a pergunta e a linha `Dados de retomada: ...`.'
 )
 
 CANONICAL = (
@@ -113,7 +118,12 @@ class GitError(Exception):
 
 
 def git(cwd: Path, *args: str) -> str:
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
+        )
+    except OSError as exc:  # ex.: cwd que não existe mais, git fora do PATH
+        raise GitError(str(exc)) from exc
     if result.returncode != 0:
         raise GitError(result.stderr.strip() or f"git {' '.join(args)} falhou")
     return result.stdout.strip()
@@ -209,8 +219,10 @@ def current_branch(cwd: Path) -> str | None:
 
 def reviews_head(args: str, cwd: Path) -> bool:
     """A revisão cobre o HEAD? Sim quando os argumentos são só nível e flags, ou quando o
-    único alvo é o nome da branch em que o HEAD está. Outro alvo (número de PR, outra
-    branch, intervalo, SHA, texto livre) não conta."""
+    único alvo é o nome da branch em que o HEAD está e a cópia publicada dela
+    (`origin/<branch>`) não existe ou também está no HEAD: assim tanto faz se o skill lê a
+    branch local ou a publicada. Outro alvo (número de PR, outra branch, intervalo, SHA,
+    texto livre) não conta."""
     words = args.split()
     targets = [
         word
@@ -223,7 +235,11 @@ def reviews_head(args: str, cwd: Path) -> bool:
     ]
     if not targets:
         return True
-    return len(targets) == 1 and targets[0] == current_branch(cwd)
+    branch = current_branch(cwd)
+    if len(targets) != 1 or targets[0] != branch:
+        return False
+    published = resolve(cwd, f"refs/remotes/origin/{branch}")
+    return published is None or published == resolve(cwd, "HEAD")
 
 
 def cmd_record() -> int:
@@ -417,14 +433,14 @@ def stop_block_reason(data: dict[str, object]) -> str | None:
     """Motivo para o `implementer` continuar, ou None se ele pode encerrar."""
     if field(data, "hook_event_name") != "SubagentStop":
         return None
-    if field(data, "agent_type").rsplit(":", 1)[-1] != STOP_AGENT:
+    if field(data, "agent_type") != STOP_AGENT:
         return None
     if data.get("stop_hook_active") is not False:
         return None  # já continuou por causa deste hook (ou o campo falta): deixa encerrar
-    message = field(data, "last_assistant_message")
-    if PR_URL_RE.search(message) or RESUME_RE.search(message):
-        return None
-    return STOP_REASON
+    message = data.get("last_assistant_message")
+    if not isinstance(message, str):
+        return None  # campo ausente (outra versão do Claude Code): falha aberta, ADR-0011
+    return None if STOP_MARKER_RE.search(message) else STOP_REASON
 
 
 def cmd_stop() -> int:
