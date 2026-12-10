@@ -39,7 +39,7 @@ F1 de notas com `mir_eval.transcription`: onset ±50 ms, pitch exato (SPEC §5.1
 | Cenário | Base | Branch | Delta | Meta MVP |
 |---|---|---|---|---|
 | A — teclado isolado | 0,000 | 0,000 | +0,000 | ≥ 0,85 |
-| B — mix com banda | 0,000 | 0,000 | +0,000 | ≥ 0,60 |
+| B — mix com banda | 0,000 | 0,000 | +0,000 | ≥ 0,50 |
 
 Depois da tabela: os commits comparados (SHA da base e da branch), o tempo de execução e
 qualquer regressão (delta negativo) em algum cenário, destacada em negrito. Se o eval falhar,

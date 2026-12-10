@@ -42,3 +42,5 @@ SPEC §5.2 foi atualizada.
 - Os números são do soundfont GM do eval (ADR-0002). Nas músicas reais, o F1 tende a ser
   menor; a aceitação real (SPEC §5.3) continua sendo o critério final.
 - As ADR-0001 e ADR-0012 citam a meta antiga (≥ 0,60); o status delas aponta para esta ADR.
+- A tabela de resposta do `eval-runner` (`.claude/agents/eval-runner.md`) passa a mostrar
+  ≥ 0,50 como meta MVP do cenário B.
