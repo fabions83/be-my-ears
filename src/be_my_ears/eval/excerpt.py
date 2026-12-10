@@ -11,8 +11,8 @@ Regras do corte (as mesmas para o gabarito e para o áudio):
   anterior. Eventos cuja ordem importa vão em ticks sucessivos (~0,5 ms), na ordem original.
 - Notas iguais sobrepostas (mesmo pitch) são cortadas no onset da seguinte, como o MIDI exige.
 - O teclado é renderizado sem pitch bend e só com os controladores de `KEYBOARD_CONTROLLERS`
-  (volume, expressão, pan, pedais, reverb e chorus), para o áudio bater com o gabarito: nada de
-  (N)RPN, portamento, modo mono ou modulação, que mudam a altura ou juntam notas.
+  (banco, volume, expressão, pan, pedais, reverb e chorus), para o áudio bater com o gabarito:
+  nada de (N)RPN, portamento, modo mono ou modulação, que mudam a altura ou juntam notas.
 - Todo MIDI do trecho termina com um evento neutro (texto) em `duração`: o FluidSynth para no
   último evento, e sem ele a cauda (release, reverb) seria cortada antes do fim do trecho.
 - O gabarito é lido do MIDI do teclado já gravado, para casar ao tick com o que foi renderizado.
@@ -35,6 +35,7 @@ TICK_SECONDS = 60.0 / (120.0 * MIDI_RESOLUTION)  # o PrettyMIDI grava a 120 bpm
 
 # Seleção de (N)RPN, data entry e incremento/decremento: a ordem entre eles importa.
 DATA_ENTRY_MSB = 6
+DATA_ENTRY_LSB = 38
 DATA_ENTRY = frozenset({6, 38, 96, 97})
 RPN_SELECT = {101: ("rpn", 0), 100: ("rpn", 1), 99: ("nrpn", 0), 98: ("nrpn", 1)}
 PARAMETER_CONTROLLERS = frozenset({6, 38, 96, 97, 98, 99, 100, 101})
@@ -46,11 +47,12 @@ RESET_BY_121 = frozenset({1, 11, 64, 65, 66, 67})
 # número do controlador, o que poria o data entry antes da seleção ou o reset depois do resto.
 ORDERED_CONTROLLERS = PARAMETER_CONTROLLERS | {RESET_ALL_CONTROLLERS}
 NULL = 127
-# Controladores que o teclado mantém (com `exact_pitch`): volume, pan, expressão, pedais (sustain,
-# sostenuto, soft), reverb, chorus e o "reset all controllers". Os outros ficam de fora: (N)RPN
-# (afinação, faixa de bend), portamento (5, 65, 84), modo mono/poly (126, 127), modulação (1),
-# "all notes off" e afins, que mudam a altura ou o número de notas que soam.
-KEYBOARD_CONTROLLERS = frozenset({7, 10, 11, 64, 66, 67, 91, 93, RESET_ALL_CONTROLLERS})
+# Controladores que o teclado mantém (com `exact_pitch`): seleção de banco (0, 32, que escolhe o
+# timbre), volume, pan, expressão, pedais (sustain, sostenuto, soft), reverb, chorus e o "reset
+# all controllers". Os outros ficam de fora: (N)RPN (afinação, faixa de bend), portamento (5, 65,
+# 84), modo mono/poly (126, 127), modulação (1), "all notes off" e afins, que mudam a altura ou
+# o número de notas que soam.
+KEYBOARD_CONTROLLERS = frozenset({0, 32, 7, 10, 11, 64, 66, 67, 91, 93, RESET_ALL_CONTROLLERS})
 # Evento neutro no fim de cada MIDI do trecho (ver a docstring do módulo).
 END_MARKER = "bme-end"
 
@@ -66,21 +68,18 @@ def _select(param: Param) -> list[tuple[int, int]]:
 def _add_data_event(events: list[tuple[int, int]], number: int, value: int) -> None:
     """Acrescenta um data entry (6, 38) ou incremento (96, 97) ao histórico de um (N)RPN.
 
-    O histórico é tocado na ordem original no início do trecho. Para não crescer à toa, um novo
-    data entry MSB (6) descarta os MSB anteriores e LSB (38) seguidos viram um só: em qualquer
-    leitura comum do padrão (o incremento mexendo no MSB, no LSB ou nos dois), o estado final
-    não muda. Incrementos ficam todos, porque cada um conta.
+    O histórico é tocado na ordem original no início do trecho. Um data entry MSB (6) é uma
+    escrita absoluta: descarta o histórico anterior, menos o último LSB (38), que o FluidSynth
+    combina com o MSB. LSBs seguidos viram um só. Assim o histórico tem no máximo um LSB, o MSB
+    e o que veio depois dele; só incrementos depois do último MSB se acumulam, porque cada um
+    conta.
     """
     if number == DATA_ENTRY_MSB:
-        events[:] = [e for e in events if e[0] != DATA_ENTRY_MSB]
+        lsb = [e for e in events if e[0] == DATA_ENTRY_LSB][-1:]
+        events[:] = lsb
+    elif number == DATA_ENTRY_LSB and events and events[-1][0] == DATA_ENTRY_LSB:
+        events.pop()
     events.append((number, value))
-    merged: list[tuple[int, int]] = []
-    for event in events:
-        if merged and merged[-1][0] == event[0] == 38:
-            merged[-1] = event
-        else:
-            merged.append(event)
-    events[:] = merged
 
 
 def _controllers(

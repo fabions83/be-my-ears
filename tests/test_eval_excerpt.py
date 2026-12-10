@@ -201,7 +201,7 @@ def test_keyboard_keeps_only_allowed_controllers() -> None:
     song = synthetic_song(1)
     song.instruments[KEYS].control_changes = [
         pretty_midi.ControlChange(number, 64, 0.1)
-        for number in (1, 5, 7, 10, 11, 64, 65, 66, 67, 84, 91, 93, 123, 126, 127)
+        for number in (0, 1, 5, 7, 10, 11, 32, 64, 65, 66, 67, 84, 91, 93, 123, 126, 127)
     ]
     song.instruments[KEYS].control_changes += [
         pretty_midi.ControlChange(65, 127, START + 0.5),  # portamento ligado dentro do trecho
@@ -209,7 +209,7 @@ def test_keyboard_keeps_only_allowed_controllers() -> None:
         pretty_midi.ControlChange(11, 90, START + 0.5),
     ]
     ccs = {c.number for c in cut_keys(song).instruments[0].control_changes}
-    assert ccs == {7, 10, 11, 64, 66, 67, 91, 93}
+    assert ccs == {0, 7, 10, 11, 32, 64, 66, 67, 91, 93}
 
 
 def test_band_keeps_portamento_and_modulation() -> None:
@@ -249,8 +249,23 @@ def test_new_data_entry_msb_drops_older_history(tmp_path: Path) -> None:
         pretty_midi.ControlChange(6, 12, 0.6),
     ]
     ccs = ccs_after_write(cut_band_track(song), tmp_path)
-    # O MSB antigo sai; os incrementos ficam; LSBs seguidos viram o último.
-    assert ccs == [(101, 0), (100, 0), (38, 10), (96, 0), (38, 30), (6, 12), (101, 0), (100, 0)]
+    # O MSB novo anula o histórico anterior, menos o último LSB.
+    assert ccs == [(101, 0), (100, 0), (38, 30), (6, 12), (101, 0), (100, 0)]
+
+
+def test_data_history_stays_short_with_many_writes(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    ccs = [pretty_midi.ControlChange(101, 0, 0.05), pretty_midi.ControlChange(100, 0, 0.05)]
+    for i in range(500):
+        t = 0.1 + i * 0.003
+        ccs += [
+            pretty_midi.ControlChange(96, 0, t),
+            pretty_midi.ControlChange(38, i % 100, t + 0.001),
+            pretty_midi.ControlChange(6, 2, t + 0.002),
+        ]
+    song.instruments[BASS].control_changes = ccs
+    replayed = ccs_after_write(cut_band_track(song), tmp_path)
+    assert replayed == [(101, 0), (100, 0), (38, 99), (6, 2), (101, 0), (100, 0)]
 
 
 def test_every_excerpt_midi_ends_at_the_window_end(tmp_path: Path) -> None:

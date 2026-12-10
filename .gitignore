@@ -58,6 +58,5 @@ data/cache/
 *.sf2
 *.sf3
 *.deb
-# Exceção: MIDIs de teste em tests/fixtures/, sempre gerados por nós (nunca do Lakh).
-!/tests/fixtures/**/*.mid
-!/tests/fixtures/**/*.midi
+# Fixture MIDI de teste (sempre gerada por nós, nunca do Lakh) entra com uma exceção no caminho
+# exato dela, como `!/tests/fixtures/x.mid`, no PR que a criar.

@@ -8,7 +8,8 @@ import json
 import platform
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from hashlib import sha256
 from pathlib import Path
 
 import pretty_midi
@@ -78,10 +79,10 @@ def _select(args: argparse.Namespace) -> int:
     duration = load_manifest().excerpt_seconds
     chosen = select(args.archive, duration=duration)
     counts: list[int] = []
-    midis = _load_from_archive(args.archive, {c.source for c in chosen})
+    midis = _load_from_archive(args.archive, {c.source: c.sha256 for c in chosen})
     with tempfile.TemporaryDirectory(prefix="bme-select-") as tmp:
         for c in chosen:
-            midi = midis[c.source]
+            midi = midis[c.sha256]
             keys, _ = build_excerpt_midis(
                 midi,
                 keyboard_track=c.keyboard_track,
@@ -95,16 +96,21 @@ def _select(args: argparse.Namespace) -> int:
     return 0
 
 
-def _load_from_archive(archive: Path, members: set[str]) -> dict[str, pretty_midi.PrettyMIDI]:
-    """Lê os MIDIs pedidos numa só passada pelo pacote."""
+def _load_from_archive(
+    archive: Path, members: Mapping[str, str]
+) -> dict[str, pretty_midi.PrettyMIDI]:
+    """Lê numa só passada os MIDIs pedidos (nome no pacote → SHA-256), indexados pelo SHA-256.
+
+    Só vale o membro com o nome e o SHA-256 pedidos: um nome repetido no pacote não troca o MIDI.
+    """
     found = {
-        name: pretty_midi.PrettyMIDI(io.BytesIO(data))
+        sha256(data).hexdigest(): pretty_midi.PrettyMIDI(io.BytesIO(data))
         for name, data in iter_archive_midis(archive)
-        if name in members
+        if name in members and sha256(data).hexdigest() == members[name]
     }
-    missing = members - found.keys()
+    missing = sorted(name for name, digest in members.items() if digest not in found)
     if missing:
-        raise ValueError(f"membros ausentes no pacote: {sorted(missing)}")
+        raise ValueError(f"membros ausentes no pacote: {missing}")
     return found
 
 
