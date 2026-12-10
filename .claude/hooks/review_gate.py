@@ -95,9 +95,9 @@ API_WRITE_RE = re.compile(
 # texto, ou um link de outro PR, não conta como parada de propósito.
 STOP_AGENT = "implementer"
 STOP_MARKER_RE = re.compile(
-    r"^[\s>*#_\-\d.)]*"  # recuo, citação, título, ênfase, lista (inclusive numerada)
+    r"^[\s>*#_`\-\d.)]*"  # recuo, citação, título, ênfase, crase, lista (inclusive numerada)
     r"(?:dados de retomada\b"
-    r"|pr:[*_]*\s*(?:\[[^\]\n]*\]\()?<?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    r"|pr[*_`]*:[*_`]*\s*(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
 # Quantas vezes, no máximo, o hook pede que o mesmo agente continue no mesmo HEAD. Uma só não
