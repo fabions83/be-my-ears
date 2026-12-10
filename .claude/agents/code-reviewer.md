@@ -63,6 +63,7 @@ EOF
 
 O `-I` impede que módulos da pasta atual (ex.: um `json.py` da branch) sejam importados no
 lugar dos da biblioteca padrão, e o `&&` evita rodar um script vazio se o `git show` falhar.
+Depois do último aviso, apague a pasta com `rm -r <pasta>`, também com o caminho por extenso.
 
 Identifique a issue pelo `BME-n` do nome da branch (`agent/bme-<n>-...`); se a branch não seguir
 esse padrão, use só o nome dela. A mensagem vai **sempre pelo stdin, num heredoc com `'EOF'`

@@ -1,6 +1,6 @@
 # ADR-0007: `CLAUDE.md` enxuto, com as regras do fluxo lidas sob demanda
 
-- **Status:** aceita
+- **Status:** aceita (texto da decisão 3 completado e `AGENT_PATHS` explicado pela ADR-0010)
 - **Data:** 2026-12-08
 - **Issue:** BME-18
 

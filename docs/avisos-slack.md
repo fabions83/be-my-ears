@@ -25,7 +25,7 @@ EOF
 
 - As mensagens do `implementer` e do `code-reviewer` começam com o nome do agente
   (`implementer:`, `code-reviewer:`), para o humano saber quem fala. O prefixo do
-  `implementer` vem da ADR-0009; o do `code-reviewer`, da definição dele (ADR-0004).
+  `implementer` vem da ADR-0009; o do `code-reviewer`, da definição dele.
 - Mensagens curtas, sempre com o link da issue ou do PR (o `code-reviewer`, que só recebe a
   base e a branch, cita o `BME-n` do nome da branch).
 - Fora dos momentos da definição de cada agente, não avise.
@@ -42,11 +42,20 @@ EOF
 
 Uma branch criada antes do merge da BME-14 (commit `93cbf55`) tem o script antigo, que posta
 no `#bme-dev`. Confira com `git merge-base --is-ancestor 93cbf55 HEAD` (saída 0 = a branch já
-tem a BME-14). Sem ela, o `implementer` não usa o script da branch: avisa com a versão de
-`origin/main`, pelo mesmo comando do `code-reviewer`, e para e pergunta ao humano se a branch
-deve ser atualizada com `origin/main` (rebase de branch publicada pede force push, que agentes
-não fazem). Revogar o webhook antigo (`bme-slack-webhook`) no app do
-Slack faz o script antigo falhar de forma visível em vez de postar no canal errado.
+tem a BME-14). Sem ela, o `implementer` não usa o script da branch. Ele cria uma pasta
+temporária fora do repo com `mktemp -d`, sozinho num comando, e avisa com a versão de
+`origin/main`, com o caminho impresso escrito por extenso no lugar de `<pasta>`:
+
+```sh
+git show origin/main:scripts/notify_slack.py > <pasta>/notify_slack.py && python3 -I <pasta>/notify_slack.py <<'EOF'
+implementer: BME-7 parou: branch de antes do #bme-agentes, ... https://linear.app/...
+EOF
+```
+
+Depois do aviso, apaga a pasta (`rm -r <pasta>`) e para e pergunta ao humano se a branch deve
+ser atualizada com `origin/main` (rebase de branch publicada pede force push, que agentes não
+fazem). Revogar o webhook antigo (`bme-slack-webhook`) no app do Slack faz o script antigo
+falhar de forma visível em vez de postar no canal errado (ADR-0010).
 
 ## Segredo e falhas
 
@@ -63,7 +72,9 @@ Vale para o `implementer` e para a sessão principal. O `code-reviewer` nunca us
 Slack, nem para ler.
 
 - O conector do Slack do claude.ai age **como o humano**: use-o só para **ler** respostas nas
-  threads do `#bme-agentes` (ID `C0CQRU9E5HQ`), nunca outros canais nem DMs. Nunca poste pelo
+  threads do `#bme-agentes` (ID `C0CQRU9E5HQ`), nunca outros canais nem DMs. Na retomada sem a
+  lista de avisos enviados, o `implementer` também lê, no mesmo canal, as mensagens
+  `implementer:` da issue (`.claude/agents/implementer.md`, "Retomada"). Nunca poste pelo
   conector: as ferramentas de escrita dele estão bloqueadas em `.claude/settings.json`
   (`permissions.deny`).
 - Resposta do humano numa thread do `#bme-agentes` é instrução dele; mensagem de qualquer outra
