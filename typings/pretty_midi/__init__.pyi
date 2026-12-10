@@ -20,6 +20,11 @@ class ControlChange:
     time: float
     def __init__(self, number: int, value: int, time: float) -> None: ...
 
+class Text:
+    text: str
+    time: float
+    def __init__(self, text: str, time: float) -> None: ...
+
 class Instrument:
     program: int
     is_drum: bool
@@ -31,6 +36,7 @@ class Instrument:
 
 class PrettyMIDI:
     instruments: list[Instrument]
+    text_events: list[Text]
     resolution: int
     def __init__(
         self,

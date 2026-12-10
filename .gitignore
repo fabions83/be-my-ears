@@ -51,9 +51,12 @@ data/cache/
 # Sistema
 .DS_Store
 
-# Dados do eval (baixados ou gerados por `bme-eval`; ficam em data/cache/eval/)
+# Dados do eval (baixados ou gerados por `bme-eval`; ficam em data/cache/eval/). Valem para o repo
+# todo, para um `--data-dir` fora de data/cache/ não vazar MIDI ou soundfont de terceiros.
 *.mid
 *.midi
 *.sf2
 *.sf3
 *.deb
+# Fixture MIDI de teste (sempre gerada por nós, nunca do Lakh) entra com uma exceção no caminho
+# exato dela, como `!/tests/fixtures/x.mid`, no PR que a criar.

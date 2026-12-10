@@ -49,6 +49,16 @@ def fluidsynth_version() -> str:
 def render_midi(midi_path: Path, soundfont: Path, duration: float) -> Audio:
     """Renderiza um MIDI em estéreo float32, com exatamente `duration` segundos.
 
+    O FluidSynth para pouco depois do último evento do MIDI: os MIDIs do trecho terminam com um
+    evento neutro em `duration` (ver `excerpt`), para a cauda das notas não ser cortada nem
+    trocada por silêncio.
+    """
+    return fit_length(render_full(midi_path, soundfont), round(duration * SAMPLE_RATE))
+
+
+def render_full(midi_path: Path, soundfont: Path) -> Audio:
+    """Renderiza um MIDI inteiro em estéreo float32, até onde o FluidSynth parar.
+
     Reverb e chorus ficam nos padrões do FluidSynth; um único núcleo de CPU mantém a saída
     determinística.
     """
@@ -78,7 +88,7 @@ def render_midi(midi_path: Path, soundfont: Path, duration: float) -> Audio:
         audio, rate = soundfile.read(wav, dtype="float32", always_2d=True)
     if rate != SAMPLE_RATE:
         raise RenderError(f"taxa de amostragem inesperada: {rate}")
-    return fit_length(audio, round(duration * SAMPLE_RATE))
+    return audio
 
 
 def fit_length(audio: Audio, samples: int) -> Audio:

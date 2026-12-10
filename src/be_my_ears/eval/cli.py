@@ -6,10 +6,11 @@ import argparse
 import io
 import json
 import platform
-import tarfile
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+import warnings
+from collections.abc import Callable, Mapping, Sequence
+from hashlib import sha256
 from pathlib import Path
 
 import pretty_midi
@@ -21,7 +22,7 @@ from be_my_ears.eval.fetch import fetch_all
 from be_my_ears.eval.manifest import load_manifest
 from be_my_ears.eval.oracle import OracleTranscriber
 from be_my_ears.eval.runner import evaluate
-from be_my_ears.eval.select import select, to_manifest_entries
+from be_my_ears.eval.select import iter_archive_midis, select, to_manifest_entries
 from be_my_ears.transcription import Transcriber
 
 DEFAULT_DATA_DIR = Path("data/cache/eval")
@@ -79,9 +80,10 @@ def _select(args: argparse.Namespace) -> int:
     duration = load_manifest().excerpt_seconds
     chosen = select(args.archive, duration=duration)
     counts: list[int] = []
+    midis = _load_from_archive(args.archive, {c.source: c.sha256 for c in chosen})
     with tempfile.TemporaryDirectory(prefix="bme-select-") as tmp:
         for c in chosen:
-            midi = _load_from_archive(args.archive, c.source)
+            midi = midis[c.sha256]
             keys, _ = build_excerpt_midis(
                 midi,
                 keyboard_track=c.keyboard_track,
@@ -95,12 +97,26 @@ def _select(args: argparse.Namespace) -> int:
     return 0
 
 
-def _load_from_archive(archive: Path, member: str) -> pretty_midi.PrettyMIDI:
-    with tarfile.open(archive, "r:gz") as tar:
-        f = tar.extractfile(member)
-        if f is None:
-            raise ValueError(f"membro {member!r} não é um arquivo")
-        return pretty_midi.PrettyMIDI(io.BytesIO(f.read()))
+def _load_from_archive(
+    archive: Path, members: Mapping[str, str]
+) -> dict[str, pretty_midi.PrettyMIDI]:
+    """Lê numa só passada os MIDIs pedidos (nome no pacote → SHA-256), indexados pelo SHA-256.
+
+    Só vale o membro com o nome e o SHA-256 pedidos: um nome repetido no pacote não troca o MIDI.
+    """
+    found: dict[str, pretty_midi.PrettyMIDI] = {}
+    for name, data in iter_archive_midis(archive):
+        digest = sha256(data).hexdigest()
+        if members.get(name) != digest:
+            continue
+        with warnings.catch_warnings():
+            # Muitos MIDIs do Lakh têm eventos de tempo fora da faixa 0; o pretty_midi avisa.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            found[digest] = pretty_midi.PrettyMIDI(io.BytesIO(data))
+    missing = sorted(name for name, digest in members.items() if digest not in found)
+    if missing:
+        raise ValueError(f"membros ausentes no pacote: {missing}")
+    return found
 
 
 def build_parser() -> argparse.ArgumentParser:
