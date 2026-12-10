@@ -59,9 +59,11 @@ MIDIs conhecidos renderizados em áudio, com dois cenários:
 | Cenário | Descrição | Meta inicial | Meta MVP |
 |---|---|---|---|
 | A — teclado isolado | piano, órgão e synth sintetizados sozinhos | medir baseline | ≥ 0,85 |
-| B — mix com banda | o mesmo teclado mixado com bateria, baixo, guitarra e voz | medir baseline | ≥ 0,60 |
+| B — mix com banda | o mesmo teclado mixado com bateria, baixo, guitarra e voz | medir baseline | ≥ 0,50 |
 
-As metas do cenário B serão recalibradas depois do baseline (ver ADR-0001).
+A meta MVP do cenário B era ≥ 0,60, provisória até o baseline (ADR-0001). O baseline da
+BME-8 (ADR-0012) ficou em 0,36 no melhor caso, e o dono recalibrou a meta para ≥ 0,50
+(ADR-0013). A meta do cenário A não mudou.
 Toda mudança no pipeline deve reportar o delta de F1 nos dois cenários no PR.
 
 ### 5.3 Aceitação real (manual, pelo dono)
