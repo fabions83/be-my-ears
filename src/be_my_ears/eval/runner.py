@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -20,6 +21,7 @@ class ExcerptResult:
     reference_notes: int
     estimated_notes: int
     scores: Scores
+    seconds: float  # tempo de `transcribe` no trecho (separação + transcrição)
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,18 @@ class Report:
             ]
         )
 
+    def scenarios(self) -> list[Scenario]:
+        present = {r.scenario for r in self.results}
+        return [s for s in Scenario if s in present]
+
+    def mean_seconds(self, scenario: Scenario, timbre: Timbre | None = None) -> float:
+        times = [
+            r.seconds
+            for r in self.results
+            if r.scenario == scenario and (timbre is None or r.timbre == timbre)
+        ]
+        return sum(times) / len(times)
+
     def timbres(self) -> list[Timbre]:
         present = {r.timbre for r in self.results}
         return [t for t in Timbre if t in present]
@@ -44,10 +58,10 @@ class Report:
     def to_json(self) -> str:
         summary = {
             s.value: {
-                "all": _scores_dict(self.summary(s)),
-                **{t.value: _scores_dict(self.summary(s, t)) for t in self.timbres()},
+                "all": self._summary_dict(s, None),
+                **{t.value: self._summary_dict(s, t) for t in self.timbres()},
             }
-            for s in Scenario
+            for s in self.scenarios()
         }
         excerpts = [
             {
@@ -57,6 +71,7 @@ class Report:
                 "reference_notes": r.reference_notes,
                 "estimated_notes": r.estimated_notes,
                 **_scores_dict(r.scores),
+                "seconds": round(r.seconds, 3),
             }
             for r in self.results
         ]
@@ -68,14 +83,21 @@ class Report:
         }
         return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
+    def _summary_dict(self, scenario: Scenario, timbre: Timbre | None) -> dict[str, float]:
+        return {
+            **_scores_dict(self.summary(scenario, timbre)),
+            "seconds_mean": round(self.mean_seconds(scenario, timbre), 3),
+        }
+
     def to_markdown(self) -> str:
+        excerpts = len({r.id for r in self.results})
         lines = [
-            f"Transcritor: `{self.transcriber}` — {len(self.results) // len(Scenario)} trechos",
+            f"Transcritor: `{self.transcriber}` — {excerpts} trechos",
             "",
-            "| Cenário | Timbre | Trechos | Precisão | Revocação | F1 |",
-            "|---|---|---|---|---|---|",
+            "| Cenário | Timbre | Trechos | Precisão | Revocação | F1 | Tempo médio (s) |",
+            "|---|---|---|---|---|---|---|",
         ]
-        for scenario in Scenario:
+        for scenario in self.scenarios():
             rows: list[tuple[str, Timbre | None]] = [("todos", None)]
             rows += [(t.value, t) for t in self.timbres()]
             for label, timbre in rows:
@@ -87,7 +109,8 @@ class Report:
                 s = self.summary(scenario, timbre)
                 lines.append(
                     f"| {_SCENARIO_LABEL[scenario]} | {label} | {n} | "
-                    f"{_fmt(s.precision)} | {_fmt(s.recall)} | {_fmt(s.f1)} |"
+                    f"{_fmt(s.precision)} | {_fmt(s.recall)} | {_fmt(s.f1)} | "
+                    f"{_fmt(self.mean_seconds(scenario, timbre), 1)} |"
                 )
         return "\n".join(lines) + "\n"
 
@@ -95,8 +118,8 @@ class Report:
 _SCENARIO_LABEL = {Scenario.A: "A — teclado isolado", Scenario.B: "B — mix com banda"}
 
 
-def _fmt(value: float) -> str:
-    return f"{value:.3f}".replace(".", ",")
+def _fmt(value: float, digits: int = 3) -> str:
+    return f"{value:.{digits}f}".replace(".", ",")
 
 
 def _scores_dict(scores: Scores) -> dict[str, float]:
@@ -111,14 +134,20 @@ def evaluate(
     transcriber: Transcriber,
     excerpts: Sequence[RenderedExcerpt],
     *,
+    scenarios: Sequence[Scenario] = tuple(Scenario),
     context: dict[str, str] | None = None,
 ) -> Report:
+    """Roda `transcriber` em cada trecho, nos cenários pedidos (padrão: todos, na ordem do enum)."""
     if not excerpts:
         raise ValueError("nenhum trecho para avaliar")
+    if not scenarios:
+        raise ValueError("nenhum cenário para avaliar")
     results: list[ExcerptResult] = []
-    for scenario in Scenario:
+    for scenario in [s for s in Scenario if s in scenarios]:
         for excerpt in excerpts:
+            started = time.perf_counter()
             estimate = transcriber.transcribe(excerpt.audio[scenario])
+            seconds = time.perf_counter() - started
             results.append(
                 ExcerptResult(
                     id=excerpt.id,
@@ -127,6 +156,7 @@ def evaluate(
                     reference_notes=len(excerpt.reference),
                     estimated_notes=len(estimate),
                     scores=note_scores(excerpt.reference, estimate),
+                    seconds=seconds,
                 )
             )
     return Report(transcriber.name, tuple(results), dict(context or {}))
