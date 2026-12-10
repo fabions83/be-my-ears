@@ -454,9 +454,65 @@ def test_plugin_prefixed_skill_and_typed_command_record(code_repo: Path) -> None
     assert gate(code_repo, PR).returncode == 0
 
 
-@pytest.mark.parametrize("args", ["42", "main..HEAD", "outra-branch", "foque no hook", "ultra"])
+@pytest.mark.parametrize(
+    "args", ["42", "main..HEAD", "outra-branch", "foque no hook", "ultra", "feature main", "main"]
+)
 def test_review_with_explicit_target_is_not_recorded(code_repo: Path, args: str) -> None:
     record(code_repo, "code-review", args)
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
+
+
+@pytest.mark.parametrize("args", ["feature", "high feature", "feature --max-findings 5"])
+def test_review_with_current_branch_as_target_is_recorded(code_repo: Path, args: str) -> None:
+    record(code_repo, "code-review", args)
+    record_prompt(code_repo, f"/security-review {args}")
+    assert gate(code_repo, PR).returncode == 0
+
+
+def test_branch_target_does_not_count_when_head_is_elsewhere(code_repo: Path) -> None:
+    run_git(code_repo, "checkout", "-q", "--detach")
+    record(code_repo, "code-review", "feature")
+    run_git(code_repo, "checkout", "-q", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
+
+
+def test_branch_target_does_not_count_when_published_branch_is_behind(code_repo: Path) -> None:
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD~1")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
+
+
+def test_branch_target_counts_when_published_branch_is_at_head(code_repo: Path) -> None:
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "HEAD")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 0
+
+
+def test_record_ignores_missing_cwd(tmp_path: Path) -> None:
+    payload: dict[str, object] = {
+        "hook_event_name": "PostToolUse",
+        "tool_input": {"skill": "code-review", "args": "feature"},
+    }
+    result = hook("record", payload, tmp_path / "nao-existe")
+    assert result.returncode == 0
+    assert result.stderr == ""
+
+
+def test_branch_target_counts_when_a_same_name_tag_is_at_head(code_repo: Path) -> None:
+    run_git(code_repo, "tag", "feature", "HEAD")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 0
+
+
+def test_branch_target_does_not_count_when_a_same_name_tag_is_elsewhere(code_repo: Path) -> None:
+    # `feature` sem refs/heads/ leva à tag (em main): o skill revisaria outro commit.
+    run_git(code_repo, "tag", "feature", "main")
+    record(code_repo, "code-review", "feature")
     record(code_repo, "security-review")
     assert gate(code_repo, PR).returncode == 2
 
@@ -478,6 +534,142 @@ def test_unrelated_skill_does_not_record(code_repo: Path) -> None:
     record(code_repo, "simplify")
     record(code_repo, "security-review")
     assert gate(code_repo, PR).returncode == 2
+
+
+# --- parada do implementer (subcomando stop) -----------------------------------------------
+
+PR_LINK = "https://github.com/dono/repo/pull/12"
+
+
+def stop(
+    message: str | None,
+    *,
+    agent: str = "implementer",
+    active: object = False,
+    agent_id: str | None = None,
+    cwd: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Sem agent_id, o hook não conta e usa o stop_hook_active (um pedido só)."""
+    payload: dict[str, object] = {
+        "hook_event_name": "SubagentStop",
+        "agent_type": agent,
+        "stop_hook_active": active,
+    }
+    if message is not None:
+        payload["last_assistant_message"] = message
+    if agent_id is not None:
+        payload["agent_id"] = agent_id
+    return hook("stop", payload, cwd or Path.cwd())
+
+
+def blocks(result: subprocess.CompletedProcess[str]) -> bool:
+    assert result.returncode == 0
+    if not result.stdout.strip():
+        return False
+    output = json.loads(result.stdout)
+    assert output["decision"] == "block"
+    assert "Antes do PR" in output["reason"]
+    return True
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "## Security Review\n\nNenhuma vulnerabilidade encontrada.",
+        "",
+        "Veja https://github.com/dono/repo/pulls",
+        # Relatório que cita as palavras ou outro PR no meio do texto não é parada de propósito.
+        'O diff pede as palavras "Dados de retomada" na mensagem final.',
+        f"Como no {PR_LINK}, nada encontrado.",
+        "+de correção. Escreva os dados com as palavras Dados de retomada",
+        "PR: sem link",
+    ],
+)
+def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: str) -> None:
+    assert blocks(stop(message))
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"PR: {PR_LINK}",
+        f"Resumo.\n\n**PR:** <{PR_LINK}>",
+        f"- pr: {PR_LINK}",
+        f"PR: [#12]({PR_LINK})",
+        f"`PR: {PR_LINK}`",
+        f"PR: `{PR_LINK}`",
+        f"**PR**: {PR_LINK}",
+        "`Dados de retomada: nenhum, ainda fora da branch`",
+        f"1. PR: {PR_LINK}",
+        "Pergunta: A ou B?\n\nDados de retomada: branch agent/bme-1-x, SHA abc123.",
+        "## DADOS DE RETOMADA\n- branch x",
+    ],
+)
+def test_implementer_with_marker_line_may_stop(message: str) -> None:
+    assert not blocks(stop(message))
+
+
+def test_missing_last_message_fails_open() -> None:
+    assert not blocks(stop(None))
+
+
+@pytest.mark.parametrize("active", [True, None, "false"])
+def test_without_agent_id_second_stop_always_passes(active: object) -> None:
+    assert not blocks(stop("## Security Review", active=active))
+
+
+def test_counter_allows_a_few_blocks_per_agent_then_lets_it_stop(repo: Path) -> None:
+    report = "## Code Review\n\nNada encontrado."
+    # stop_hook_active verdadeiro não libera: é o caso da segunda parada (BME-21).
+    results = [stop(report, agent_id="a1", active=True, cwd=repo) for _ in range(4)]
+    assert [blocks(r) for r in results] == [True, True, True, False]
+    assert blocks(stop(report, agent_id="a2", cwd=repo))  # outro agente, outra conta
+    head = run_git(repo, "rev-parse", "HEAD")
+    stops = Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears/stops"
+    assert (stops / "a1" / head).read_text().strip() == "3"
+    # Commit novo (rodada de correção): a conta recomeça.
+    commit(repo, "src/fix.py")
+    assert blocks(stop(report, agent_id="a1", active=True, cwd=repo))
+
+
+def test_marker_line_does_not_spend_the_counter(repo: Path) -> None:
+    assert not blocks(stop(f"PR: {PR_LINK}", agent_id="a1", cwd=repo))
+    assert not (Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears").exists()
+
+
+@pytest.mark.parametrize("agent_id", ["../fora", "a/b", "", "x" * 200])
+def test_invalid_agent_id_falls_back_to_stop_hook_active(repo: Path, agent_id: str) -> None:
+    assert blocks(stop("relatório", agent_id=agent_id, cwd=repo))
+    assert not blocks(stop("relatório", agent_id=agent_id, active=True, cwd=repo))
+    assert not (repo.parent / "fora").exists()
+
+
+def test_outside_git_falls_back_to_stop_hook_active(tmp_path: Path) -> None:
+    assert blocks(stop("relatório", agent_id="a1", cwd=tmp_path))
+    assert not blocks(stop("relatório", agent_id="a1", active=True, cwd=tmp_path))
+
+
+@pytest.mark.parametrize(
+    "agent", ["code-reviewer", "eval-runner", "", "implementer-x", "plugin:implementer"]
+)
+def test_other_agents_are_not_held(agent: str) -> None:
+    assert not blocks(stop("relatório", agent=agent))
+
+
+def test_stop_ignores_other_events_and_bad_input() -> None:
+    other = hook("stop", {"hook_event_name": "Stop", "agent_type": "implementer"}, Path.cwd())
+    assert not blocks(other)
+    garbage = subprocess.run(
+        [HOOK_PYTHON, str(HOOK), "stop"], input="não é json", capture_output=True, text=True
+    )
+    assert not blocks(garbage)
+
+
+def test_settings_wire_stop_hook_only_for_implementer() -> None:
+    settings = json.loads((HOOK.parents[1] / "settings.json").read_text())
+    entries = settings["hooks"]["SubagentStop"]
+    assert [e["matcher"] for e in entries] == ["implementer"]
+    assert entries[0]["hooks"][0]["command"].endswith('review_gate.py" stop')
 
 
 # --- robustez ----------------------------------------------------------------------------

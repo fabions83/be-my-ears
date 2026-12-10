@@ -5,15 +5,22 @@ Regra: um PR só é criado depois de /code-review e /security-review terem rodad
 atual (HEAD), e o corpo do PR precisa mencionar as revisões exigidas. O /security-review é
 dispensado quando o diff só tem Markdown de documentação.
 
-O hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também obrigatória
-(`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook consiga ler: quem
-a confere é o humano, pelo corpo do PR.
+No PR, o hook verifica só esses dois skills. A revisão do agente `code-reviewer`, também
+obrigatória (`.claude/agents/implementer.md`, "Antes do PR"), não deixa rastro que o hook
+consiga ler: quem a confere é o humano, pelo corpo do PR. O subcomando `stop` cuida de outra
+coisa: da parada do `implementer` antes do PR (ADR-0011).
 
 Subcomandos (ligados em .claude/settings.json):
 
-  record  PostToolUse (Skill) e UserPromptSubmit: quando uma das revisões roda sobre o HEAD,
-          grava um marcador em `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
+  record  PostToolUse (Skill) e UserPromptSubmit: quando uma das revisões roda sobre o HEAD
+          (sem alvo, ou com o nome da branch atual como alvo), grava um marcador em
+          `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
+  stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem uma
+          linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede que ele
+          continue (ADR-0011). Um contador por agente e por commit, em
+          `<git-common-dir>/be-my-ears/stops/<agent_id>/<sha>`, limita a STOP_MAX_BLOCKS
+          pedidos no mesmo HEAD: depois disso a parada passa, e não há loop.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -82,6 +89,32 @@ API_WRITE_RE = re.compile(
     r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
 )
 
+# Parada do `implementer` (subcomando stop, ADR-0011): a última mensagem precisa ter uma
+# linha que *comece* com `PR: <link do PR>` ou com `Dados de retomada`. Só no início da linha
+# (depois de marcas de Markdown): um relatório de revisão que cite essas palavras no meio do
+# texto, ou um link de outro PR, não conta como parada de propósito.
+STOP_AGENT = "implementer"
+STOP_MARKER_RE = re.compile(
+    r"^[\s>*#_`\-\d.)]*"  # recuo, citação, título, ênfase, crase, lista (inclusive numerada)
+    r"(?:dados de retomada\b"
+    r"|pr[*_`]*:[*_`]*\s*(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    re.IGNORECASE | re.MULTILINE,
+)
+# Quantas vezes, no máximo, o hook pede que o mesmo agente continue no mesmo HEAD. Uma só não
+# basta: o agente pode parar depois do /security-review e de novo depois do /code-review. A
+# conta recomeça a cada commit novo (ex.: rodada de correção).
+STOP_MAX_BLOCKS = 3
+AGENT_ID_RE = re.compile(r"^[\w-]{1,128}$")
+STOP_REASON = (
+    "Hook de parada do implementer (.claude/hooks/review_gate.py, ADR-0011): você ia encerrar "
+    "sem uma linha começando com `PR: <link>` nem com `Dados de retomada`. Se acabou de rodar "
+    "uma revisão (ex.: /security-review), o relatório dela não encerra a sua tarefa: siga "
+    'para o próximo passo de "Antes do PR" em .claude/agents/implementer.md (próxima revisão, '
+    "correções, push, PR, Slack e Linear). Se o PR já está aberto, não abra outro: termine o "
+    "que estava fazendo e encerre com a linha `PR: <link>`. Se está parando de propósito "
+    '("Pare e pergunte"), encerre de novo com a pergunta e a linha `Dados de retomada: ...`.'
+)
+
 CANONICAL = (
     "GH_TOKEN=$(gh auth token --user <conta>) gh pr create --title ... --body-file <arquivo>"
 )
@@ -95,7 +128,12 @@ class GitError(Exception):
 
 
 def git(cwd: Path, *args: str) -> str:
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
+        )
+    except OSError as exc:  # ex.: cwd que não existe mais, git fora do PATH
+        raise GitError(str(exc)) from exc
     if result.returncode != 0:
         raise GitError(result.stderr.strip() or f"git {' '.join(args)} falhou")
     return result.stdout.strip()
@@ -115,9 +153,13 @@ def abbrev(cwd: Path, ref: str) -> str | None:
         return None
 
 
-def markers_dir(cwd: Path, sha: str) -> Path:
+def state_dir(cwd: Path) -> Path:
     common = Path(git(cwd, "rev-parse", "--git-common-dir"))
-    return (common if common.is_absolute() else cwd / common) / "be-my-ears" / "reviews" / sha
+    return (common if common.is_absolute() else cwd / common) / "be-my-ears"
+
+
+def markers_dir(cwd: Path, sha: str) -> Path:
+    return state_dir(cwd) / "reviews" / sha
 
 
 def is_plain_doc(path: str) -> bool:
@@ -182,23 +224,55 @@ def review_in_event(data: dict[str, object]) -> tuple[str, str] | None:
     return (name, field(data, "tool_input", "args")) if name in REVIEWS else None
 
 
-def reviews_head(args: str) -> bool:
-    """A revisão cobre o HEAD? Só quando os argumentos são nível e flags; qualquer alvo
-    (número de PR, branch, intervalo, texto livre) não conta."""
+def current_branch(cwd: Path) -> str | None:
+    """Nome da branch do HEAD. Sem `--short`, que vira `heads/<nome>` se uma tag tiver o
+    mesmo nome."""
+    try:
+        ref = git(cwd, "symbolic-ref", "--quiet", "HEAD")
+    except GitError:
+        return None
+    prefix = "refs/heads/"
+    return ref[len(prefix) :] if ref.startswith(prefix) else None
+
+
+def reviews_head(args: str, cwd: Path) -> bool:
+    """A revisão cobre o HEAD? Sim quando os argumentos são só nível e flags, ou quando o
+    único alvo é o nome da branch em que o HEAD está e a cópia publicada dela
+    (`origin/<branch>`) não existe ou também está no HEAD: assim tanto faz se o skill lê a
+    branch local ou a publicada. Outro alvo (número de PR, outra branch, intervalo, SHA,
+    texto livre) não conta."""
     words = args.split()
-    for i, word in enumerate(words):
-        is_flag_value = i > 0 and words[i - 1] == "--max-findings"
-        if not (word.startswith("-") or word in REVIEW_LEVELS or is_flag_value):
-            return False
-    return True
+    targets = [
+        word
+        for i, word in enumerate(words)
+        if not (
+            word.startswith("-")
+            or word in REVIEW_LEVELS
+            or (i > 0 and words[i - 1] == "--max-findings")
+        )
+    ]
+    if not targets:
+        return True
+    branch = current_branch(cwd)
+    if len(targets) != 1 or targets[0] != branch:
+        return False
+    head = resolve(cwd, "HEAD")
+    # O nome precisa levar ao HEAD também para quem o lê sem `refs/heads/` (o git prefere uma
+    # tag de mesmo nome à branch).
+    if resolve(cwd, branch) != head:
+        return False
+    published = resolve(cwd, f"refs/remotes/origin/{branch}")
+    return published is None or published == head
 
 
 def cmd_record() -> int:
     data = read_input()
     found = review_in_event(data)
-    if found is None or not reviews_head(found[1]):
+    if found is None:
         return 0
     cwd = event_cwd(data)
+    if not reviews_head(found[1], cwd):
+        return 0
     try:
         target = markers_dir(cwd, git(cwd, "rev-parse", "HEAD"))
     except GitError:
@@ -375,6 +449,58 @@ def cmd_gate() -> int:
     return 2
 
 
+# --- stop --------------------------------------------------------------------------------
+
+
+def take_stop_block(data: dict[str, object]) -> bool:
+    """Conta mais um pedido para este agente no HEAD atual; False se o limite já foi atingido.
+
+    Sem `agent_id` válido ou fora de um repositório git, não há onde contar: vale o
+    `stop_hook_active` (um pedido só, enquanto o agente não tiver continuado por um hook)."""
+    agent_id = field(data, "agent_id")
+    try:
+        if not AGENT_ID_RE.match(agent_id):
+            raise GitError("agent_id inválido")
+        cwd = event_cwd(data)
+        counter = state_dir(cwd) / "stops" / agent_id / git(cwd, "rev-parse", "HEAD")
+    except GitError:
+        return data.get("stop_hook_active") is False
+    try:
+        used = int(counter.read_text().strip() or 0)
+    except (OSError, ValueError):
+        used = 0
+    if used >= STOP_MAX_BLOCKS:
+        return False
+    counter.parent.mkdir(parents=True, exist_ok=True)
+    counter.write_text(f"{used + 1}\n")
+    return True
+
+
+def stop_block_reason(data: dict[str, object]) -> str | None:
+    """Motivo para o `implementer` continuar, ou None se ele pode encerrar."""
+    if field(data, "hook_event_name") != "SubagentStop":
+        return None
+    if field(data, "agent_type") != STOP_AGENT:
+        return None
+    message = data.get("last_assistant_message")
+    if not isinstance(message, str):
+        return None  # campo ausente (outra versão do Claude Code): falha aberta, ADR-0011
+    if STOP_MARKER_RE.search(message):
+        return None
+    return STOP_REASON if take_stop_block(data) else None
+
+
+def cmd_stop() -> int:
+    """Falha aberta: um erro aqui deixa o agente encerrar, em vez de prendê-lo."""
+    try:
+        reason = stop_block_reason(read_input())
+    except Exception:
+        return 0
+    if reason is not None:
+        print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    return 0
+
+
 def cmd_status() -> int:
     cwd = Path.cwd()
     try:
@@ -391,7 +517,7 @@ def cmd_status() -> int:
 
 
 def main(argv: list[str]) -> int:
-    commands = {"record": cmd_record, "gate": cmd_gate, "status": cmd_status}
+    commands = {"record": cmd_record, "gate": cmd_gate, "stop": cmd_stop, "status": cmd_status}
     if len(argv) != 2 or argv[1] not in commands:
         print(f"uso: {Path(argv[0]).name} {{{'|'.join(commands)}}}", file=sys.stderr)
         return 1
