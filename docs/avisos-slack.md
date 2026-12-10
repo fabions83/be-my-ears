@@ -41,9 +41,15 @@ EOF
 ## Branches de antes do `#bme-agentes`
 
 Uma branch criada antes do merge da BME-14 (commit `93cbf55`) tem o script antigo, que posta
-no `#bme-dev`. Confira com `git merge-base --is-ancestor 93cbf55 HEAD` (saída 0 = a branch já
-tem a BME-14). Sem ela, o `implementer` não usa o script da branch. Ele cria uma pasta
-temporária fora do repo com `mktemp -d`, sozinho num comando, e avisa com a versão de
+no `#bme-dev`. Confira com:
+
+```sh
+git merge-base --is-ancestor 93cbf5579aa69f5cd26b9ac3e8b93a8115645dbd HEAD
+```
+
+Saída 0 = a branch já tem a BME-14; 1 = não tem; outra = erro. Sem ela (e até conferir), o
+`implementer` não usa o script da branch. Ele cria uma pasta temporária fora do repo com
+`mktemp -d`, sozinho num comando, e avisa com a versão de
 `origin/main`, com o caminho impresso escrito por extenso no lugar de `<pasta>`:
 
 ```sh
@@ -55,7 +61,7 @@ EOF
 Depois do aviso, apaga a pasta (`rm -r <pasta>`) e para e pergunta ao humano se a branch deve
 ser atualizada com `origin/main` (rebase de branch publicada pede force push, que agentes não
 fazem). Revogar o webhook antigo (`bme-slack-webhook`) no app do Slack faz o script antigo
-falhar de forma visível em vez de postar no canal errado (ADR-0010).
+falhar de forma visível em vez de postar no canal errado (ADR-0004).
 
 ## Segredo e falhas
 

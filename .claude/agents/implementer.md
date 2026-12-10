@@ -48,6 +48,19 @@ A sessão principal te retoma de um destes jeitos (`docs/fluxo-agentes.md`, "Ret
 continuando esta mesma conversa, com `SendMessage`, ou chamando um `implementer` novo com os
 dados de retomada (branch, pasta, SHA, rodada e avisos "peguei" e "plano" já enviados).
 
+Antes de qualquer aviso na retomada, inclusive um "parou" dos itens abaixo, leia
+`docs/avisos-slack.md` na versão de `origin/main` (`git show origin/main:docs/avisos-slack.md`):
+uma branch antiga pode não ter esse arquivo. Até entrar na branch e conferir se ela tem a
+BME-14, avise com o comando da seção "Branches de antes do `#bme-agentes`" daquele arquivo.
+Na branch, confira com
+`git merge-base --is-ancestor 93cbf5579aa69f5cd26b9ac3e8b93a8115645dbd HEAD`:
+
+- saída 0: a branch tem a BME-14; siga, com o script da branch;
+- saída 1: o script da branch posta no `#bme-dev`; avise sempre com o comando daquela seção,
+  e pare e pergunte se a branch deve ser atualizada;
+- outra saída (ex.: o commit não existe no clone): é erro, não branch antiga; pare e
+  pergunte, avisando com o comando daquela seção.
+
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
   branch está em outro worktree (`git worktree list`), não trabalhe lá de fora: pare e peça à
@@ -68,11 +81,6 @@ dados de retomada (branch, pasta, SHA, rodada e avisos "peguei" e "plano" já en
   `#bme-agentes` pelo conector, só para ler (`docs/avisos-slack.md`, "Ler respostas"), e
   procure as mensagens `implementer:` desta issue. Se não der para ler, envie os dois de novo,
   com "(retomada)" no texto: um aviso repetido incomoda menos que um plano que o humano não vê.
-- Antes do primeiro aviso na retomada, confira se a branch já tem a BME-14:
-  `git merge-base --is-ancestor 93cbf55 HEAD` (saída 0 = tem). Sem ela, o script da branch
-  posta no `#bme-dev`: siga "Branches de antes do `#bme-agentes`", em
-  `docs/avisos-slack.md` de `origin/main` (`git show origin/main:docs/avisos-slack.md`), e
-  pare e pergunte se a branch deve ser atualizada.
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
 ## Avisos no Slack
