@@ -7,11 +7,13 @@ pacote e as mesmas regras gera a mesma lista.
 Regras:
 - O MIDI precisa ter bateria, baixo, guitarra, uma faixa de voz/melodia e uma faixa de teclado
   (piano, órgão ou synth lead/pad) que não pareça ser a voz.
-- Janela de 30 s com início múltiplo de 5 s, com o máximo de onsets do teclado, desde que o
-  teclado tenha `MIN_KEYBOARD_ONSETS` e cada parte da banda tenha `MIN_BAND_ONSETS`.
+- Janela de 30 s com início múltiplo de 5 s, com o máximo de notas do teclado, desde que o
+  teclado tenha `MIN_KEYBOARD_ONSETS` notas depois do corte (as que entram no gabarito) e cada
+  parte da banda tenha `MIN_BAND_ONSETS` onsets.
 - O teclado não pode dobrar a voz (mesmo pitch ou oitava, ±50 ms) em mais da metade das notas
   da voz: o eval mediria a voz substituta, não o teclado.
-- Volume (CC 7) e expressão (CC 11) do teclado na janela não podem ficar abaixo de 20.
+- Volume (CC 7) e expressão (CC 11) do teclado na janela não podem ficar abaixo de 20 (um
+  "reset all controllers", CC 121, volta a expressão ao máximo, como no corte).
 - No máximo um trecho por artista; cotas iguais por timbre (synth: 4 leads e 3 pads).
 """
 
@@ -28,7 +30,7 @@ from pathlib import Path
 import pretty_midi
 
 from be_my_ears.eval import gm
-from be_my_ears.eval.excerpt import END_GUARD
+from be_my_ears.eval.excerpt import END_GUARD, RESET_ALL_CONTROLLERS, cut_notes
 from be_my_ears.eval.gm import Timbre
 
 WINDOW_STEP = 5.0
@@ -71,6 +73,9 @@ def _doubling(keys: Sequence[tuple[float, int]], voice: Sequence[tuple[float, in
 def _controllers_ok(track: pretty_midi.Instrument, start: float, stop: float) -> bool:
     last: dict[int, int] = {}
     for cc in sorted(track.control_changes, key=lambda c: c.time):
+        if cc.number == RESET_ALL_CONTROLLERS and cc.time <= start:
+            last.pop(11, None)  # o reset volta a expressão ao máximo; o volume fica
+            continue
         if cc.number not in (7, 11):
             continue
         if cc.time <= start:
@@ -109,15 +114,16 @@ def candidates_in(
         while start + duration <= end_time:
             stop = start + duration - END_GUARD
             keys = _onsets(track, start, stop)
+            kept = len(cut_notes(track.notes, start, duration))
             groups = [drums, bass, guitar, [voice]]
             band_ok = all(
                 sum(len(_onsets(tracks[i], start, stop)) for i in group) >= MIN_BAND_ONSETS
                 for group in groups
             )
             if (
-                len(keys) >= MIN_KEYBOARD_ONSETS
+                kept >= MIN_KEYBOARD_ONSETS
                 and band_ok
-                and (best is None or len(keys) > best.keyboard_onsets)
+                and (best is None or kept > best.keyboard_onsets)
                 and _doubling(keys, _onsets(tracks[voice], start, stop)) <= MAX_VOICE_DOUBLING
                 and _controllers_ok(track, start, start + duration)
             ):
@@ -130,7 +136,7 @@ def candidates_in(
                     voice_track=voice,
                     band_tracks=band,
                     start=start,
-                    keyboard_onsets=len(keys),
+                    keyboard_onsets=kept,
                 )
             start += WINDOW_STEP
         if best is not None:

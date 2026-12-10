@@ -6,7 +6,6 @@ import argparse
 import io
 import json
 import platform
-import tarfile
 import tempfile
 import time
 from collections.abc import Callable, Sequence
@@ -21,7 +20,7 @@ from be_my_ears.eval.fetch import fetch_all
 from be_my_ears.eval.manifest import load_manifest
 from be_my_ears.eval.oracle import OracleTranscriber
 from be_my_ears.eval.runner import evaluate
-from be_my_ears.eval.select import select, to_manifest_entries
+from be_my_ears.eval.select import iter_archive_midis, select, to_manifest_entries
 from be_my_ears.transcription import Transcriber
 
 DEFAULT_DATA_DIR = Path("data/cache/eval")
@@ -79,9 +78,10 @@ def _select(args: argparse.Namespace) -> int:
     duration = load_manifest().excerpt_seconds
     chosen = select(args.archive, duration=duration)
     counts: list[int] = []
+    midis = _load_from_archive(args.archive, {c.source for c in chosen})
     with tempfile.TemporaryDirectory(prefix="bme-select-") as tmp:
         for c in chosen:
-            midi = _load_from_archive(args.archive, c.source)
+            midi = midis[c.source]
             keys, _ = build_excerpt_midis(
                 midi,
                 keyboard_track=c.keyboard_track,
@@ -95,12 +95,17 @@ def _select(args: argparse.Namespace) -> int:
     return 0
 
 
-def _load_from_archive(archive: Path, member: str) -> pretty_midi.PrettyMIDI:
-    with tarfile.open(archive, "r:gz") as tar:
-        f = tar.extractfile(member)
-        if f is None:
-            raise ValueError(f"membro {member!r} não é um arquivo")
-        return pretty_midi.PrettyMIDI(io.BytesIO(f.read()))
+def _load_from_archive(archive: Path, members: set[str]) -> dict[str, pretty_midi.PrettyMIDI]:
+    """Lê os MIDIs pedidos numa só passada pelo pacote."""
+    found = {
+        name: pretty_midi.PrettyMIDI(io.BytesIO(data))
+        for name, data in iter_archive_midis(archive)
+        if name in members
+    }
+    missing = members - found.keys()
+    if missing:
+        raise ValueError(f"membros ausentes no pacote: {sorted(missing)}")
+    return found
 
 
 def build_parser() -> argparse.ArgumentParser:

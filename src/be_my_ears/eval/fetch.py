@@ -29,6 +29,10 @@ class FetchError(RuntimeError):
     pass
 
 
+class TooLarge(FetchError):
+    """O servidor mandou mais bytes do que o tamanho fixado no manifesto."""
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -59,8 +63,8 @@ def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
         if log:
             print(f"baixando {url} ({remote.size / 1e6:.0f} MB)…", flush=True)
         try:
-            digest = _stream_to(url, partial)
-        except (OSError, http.client.HTTPException) as exc:
+            digest = _stream_to(url, partial, max_bytes=remote.size)
+        except (OSError, http.client.HTTPException, TooLarge) as exc:
             errors.append(f"{url}: {exc!r}")
             partial.unlink(missing_ok=True)
             continue
@@ -73,12 +77,17 @@ def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
     raise FetchError("falha ao baixar " + dest.name + ":\n  " + "\n  ".join(errors))
 
 
-def _stream_to(url: str, path: Path) -> str:
+def _stream_to(url: str, path: Path, *, max_bytes: int) -> str:
+    """Grava a resposta em `path` e devolve o SHA-256; para se passar de `max_bytes`."""
     digest = hashlib.sha256()
+    total = 0
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=60) as response, path.open("wb") as out:
         stream: BinaryIO = response
         while chunk := stream.read(CHUNK):
+            total += len(chunk)
+            if total > max_bytes:
+                raise TooLarge(f"resposta maior que os {max_bytes} bytes esperados")
             digest.update(chunk)
             out.write(chunk)
     return digest.hexdigest()

@@ -114,6 +114,44 @@ def test_download_fails_when_no_mirror_matches(
     assert list(tmp_path.iterdir()) == []
 
 
+def test_download_stops_when_response_is_larger_than_expected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"ok"
+    served = {"http://big/f": payload + b"x" * (3 * fetch.CHUNK), "http://ok/f": payload}
+    reads: list[int] = []
+
+    class CountingResponse(FakeResponse):
+        def read(self, size: int | None = -1) -> bytes:
+            chunk = super().read(size)
+            reads.append(len(chunk))
+            return chunk
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        return CountingResponse(served[request.full_url])
+
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    remote = RemoteFile(tuple(served), sha(payload), len(payload), "MIT")
+    dest = tmp_path / "f"
+    fetch.download(remote, dest, log=False)
+    assert dest.read_bytes() == payload
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
+    # O espelho grande parou no primeiro bloco, sem baixar o resto.
+    assert reads[0] == fetch.CHUNK and reads[1] == len(payload)
+
+
+def test_download_reports_oversized_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        fetch.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"xyz")
+    )
+    remote = RemoteFile(("https://mirror/f",), sha(b"xy"), 2, "MIT")
+    with pytest.raises(fetch.FetchError, match="maior que"):
+        fetch.download(remote, tmp_path / "f", log=False)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_download_rejects_other_schemes(tmp_path: Path) -> None:
     remote = RemoteFile(("file:///etc/passwd",), sha(b"y"), 1, "MIT")
     with pytest.raises(fetch.FetchError, match="esquema"):
