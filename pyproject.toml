@@ -22,7 +22,7 @@ models = [
     "librosa==1.0.1",
     "onnxruntime==1.32.0",
     "piano-transcription-inference==0.0.6",
-    "setuptools>=77,<81",
+    "setuptools>=77,<85",
     "torch==2.15.0",
 ]
 
