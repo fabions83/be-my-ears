@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import io
 import json
 import platform
@@ -16,7 +17,8 @@ from pathlib import Path
 import pretty_midi
 
 from be_my_ears.eval import render
-from be_my_ears.eval.dataset import RenderedExcerpt, build_dataset
+from be_my_ears.eval.candidates import CANDIDATES, TranscriberFactory
+from be_my_ears.eval.dataset import RenderedExcerpt, Scenario, build_dataset
 from be_my_ears.eval.excerpt import build_excerpt_midis, notes_of, write_and_reload
 from be_my_ears.eval.fetch import fetch_all
 from be_my_ears.eval.manifest import load_manifest
@@ -30,15 +32,38 @@ DEFAULT_DATA_DIR = Path("data/cache/eval")
 
 ORACLE = "oracle"
 
-# Transcritores candidatos. A M1b registra os seus aqui. A fábrica não recebe nada do eval, para
-# que nenhum candidato veja o gabarito; só o oráculo (abaixo) recebe.
-TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {}
+# Transcritores candidatos (M1b, `candidates.py`). A fábrica só recebe o diretório de modelos,
+# para que nenhum candidato veja o gabarito; só o oráculo (abaixo) recebe.
+TRANSCRIBERS: dict[str, TranscriberFactory] = dict(CANDIDATES)
+
+# Pacotes dos modelos cujas versões vão no contexto do resultado (SPEC §4).
+MODEL_PACKAGES = (
+    "basic-pitch",
+    "demucs",
+    "librosa",
+    "onnxruntime",
+    "piano-transcription-inference",
+    "torch",
+)
 
 
-def make_transcriber(name: str, excerpts: Sequence[RenderedExcerpt]) -> Transcriber:
+def make_transcriber(
+    name: str, excerpts: Sequence[RenderedExcerpt], *, models_dir: Path
+) -> Transcriber:
     if name == ORACLE:
         return OracleTranscriber({p: e.reference for e in excerpts for p in e.audio.values()})
-    return TRANSCRIBERS[name]()
+    return TRANSCRIBERS[name](models_dir)
+
+
+def model_versions() -> dict[str, str]:
+    """Versões instaladas dos pacotes de modelos (os ausentes ficam de fora)."""
+    versions: dict[str, str] = {}
+    for package in MODEL_PACKAGES:
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+    return versions
 
 
 def _positive_int(text: str) -> int:
@@ -52,14 +77,22 @@ def _run(args: argparse.Namespace) -> int:
     manifest = load_manifest()
     data_dir: Path = args.data_dir
     started = time.monotonic()
-    excerpts = build_dataset(manifest, data_dir, limit=args.limit)
-    transcriber = make_transcriber(args.transcriber, excerpts)
+    models_dir: Path = args.models_dir or data_dir.parent / "models"
+    if args.transcriber == ORACLE:
+        excerpts = build_dataset(manifest, data_dir, limit=args.limit)
+        transcriber = make_transcriber(ORACLE, excerpts, models_dir=models_dir)
+    else:
+        # O candidato carrega antes do dataset: sem o extra `models`, falha antes de baixar.
+        transcriber = make_transcriber(args.transcriber, [], models_dir=models_dir)
+        excerpts = build_dataset(manifest, data_dir, limit=args.limit)
     context = {
         "manifest_version": str(manifest.version),
         "fluidsynth": render.fluidsynth_version(),
         "python": platform.python_version(),
+        **model_versions(),
     }
-    report = evaluate(transcriber, excerpts, context=context)
+    scenarios = [Scenario(s) for s in args.scenario] if args.scenario else list(Scenario)
+    report = evaluate(transcriber, excerpts, scenarios=scenarios, context=context)
     print()
     print(report.to_markdown())
     print(f"tempo total: {time.monotonic() - started:.1f} s")
@@ -137,6 +170,18 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--transcriber", choices=[ORACLE, *sorted(TRANSCRIBERS)], default=ORACLE)
     run.add_argument(
         "--limit", type=_positive_int, default=None, help="usa só os N primeiros trechos"
+    )
+    run.add_argument(
+        "--scenario",
+        action="append",
+        choices=[s.value for s in Scenario],
+        help="roda só este cenário (repita para mais de um; padrão: todos)",
+    )
+    run.add_argument(
+        "--models-dir",
+        type=Path,
+        default=None,
+        help="onde ficam os pesos dos modelos (padrão: a pasta `models` ao lado do --data-dir)",
     )
     run.add_argument("--output", type=Path, default=None, help="grava o resultado em JSON")
     run.set_defaults(func=_run)

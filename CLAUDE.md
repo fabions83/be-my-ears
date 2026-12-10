@@ -15,6 +15,7 @@ comente a dúvida na issue, siga a opção mais conservadora e registre a escolh
 
 ```sh
 uv sync                      # instala dependências (Python 3.12)
+uv sync --extra models       # + modelos de separação e transcrição (PyTorch etc.; fora do CI)
 uv run pytest                # testes
 uv run ruff check .          # lint
 uv run ruff format .         # formatação (CI roda com --check)
@@ -24,13 +25,18 @@ uv run bme-eval run          # eval sintético: F1 nos cenários A e B (precisa 
 
 O eval baixa os MIDIs e o soundfont na primeira vez (~350 MB, conferidos por SHA-256) para
 `data/cache/eval/` (ignorado pelo git) e gera os trechos ali. `--transcriber` escolhe o
-transcritor (hoje só `oracle`), `--output <arquivo>.json` grava o resultado. Detalhes na ADR-0002.
+transcritor (`oracle` ou um candidato da M1b, como `htdemucs-other+basic-pitch`; veja `--help`),
+`--scenario A|B` limita os cenários e `--output <arquivo>.json` grava o resultado. Os candidatos
+precisam do extra `models` (`uv run --extra models bme-eval run ...`) e baixam os pesos para
+`data/cache/models/` (~310 MB, conferidos por SHA-256). O projeto não instala em macOS Intel
+(sem PyTorch lá). Detalhes na ADR-0002 e na ADR-0012.
 
 O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push para `main`.
 
 ## Convenções
 
-- Código em `src/be_my_ears/`, testes em `tests/`. Tipagem completa; sem `Any` solto.
+- Código em `src/be_my_ears/`, testes em `tests/`. Tipagem completa; sem `Any` solto (exceção: os
+  adaptadores de modelos, ADR-0012).
 - Dependências só via `uv add`; `uv.lock` versionado. Versões de modelos fixadas (SPEC §4).
 - Docs e mensagens para humanos em português; identificadores de código em inglês.
 - Mudança no pipeline reporta o delta de F1 nos cenários A e B no PR (SPEC §5.2).

@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from be_my_ears import download as dl
+from be_my_ears.download import RemoteFile
 from be_my_ears.eval import fetch
-from be_my_ears.eval.manifest import RemoteFile
 
 
 def sha(data: bytes) -> str:
@@ -41,7 +42,7 @@ def test_extract_rejects_wrong_hash(tmp_path: Path) -> None:
     archive = tmp_path / "a.tar.gz"
     archive.write_bytes(make_tar({"a.mid": b"aaa"}))
     dest = tmp_path / "a.mid"
-    with pytest.raises(fetch.FetchError, match="SHA-256"):
+    with pytest.raises(dl.FetchError, match="SHA-256"):
         fetch.extract_tar_members(archive, {"a.mid": (dest, sha(b"outro"))})
     assert not dest.exists()
 
@@ -49,7 +50,7 @@ def test_extract_rejects_wrong_hash(tmp_path: Path) -> None:
 def test_extract_reports_missing_member(tmp_path: Path) -> None:
     archive = tmp_path / "a.tar.gz"
     archive.write_bytes(make_tar({"a.mid": b"aaa"}))
-    with pytest.raises(fetch.FetchError, match="ausentes"):
+    with pytest.raises(dl.FetchError, match="ausentes"):
         fetch.extract_tar_members(archive, {"b.mid": (tmp_path / "b.mid", sha(b"bbb"))})
 
 
@@ -73,14 +74,14 @@ def test_download_verifies_hash_and_falls_back(
         calls.append(url)
         return FakeResponse(served[url])
 
-    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
     remote = RemoteFile(tuple(served), sha(payload), len(payload), "MIT")
     dest = tmp_path / "f"
-    assert fetch.download(remote, dest, log=False) == dest
+    assert dl.download(remote, dest, log=False) == dest
     assert dest.read_bytes() == payload
     assert calls == ["http://mirror-1/f", "http://mirror-2/f"]
     # Já verificado: não baixa de novo.
-    fetch.download(remote, dest, log=False)
+    dl.download(remote, dest, log=False)
     assert len(calls) == 2
 
 
@@ -94,10 +95,10 @@ def test_download_falls_back_on_truncated_response(
             raise http.client.IncompleteRead(b"o", 1)
         return FakeResponse(payload)
 
-    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
     remote = RemoteFile(("http://broken/f", "http://ok/f"), sha(payload), 2, "MIT")
     dest = tmp_path / "f"
-    fetch.download(remote, dest, log=False)
+    dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
     assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
 
@@ -105,12 +106,10 @@ def test_download_falls_back_on_truncated_response(
 def test_download_fails_when_no_mirror_matches(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        fetch.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"x")
-    )
+    monkeypatch.setattr(dl.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"x"))
     remote = RemoteFile(("https://mirror/f",), sha(b"y"), 1, "MIT")
-    with pytest.raises(fetch.FetchError):
-        fetch.download(remote, tmp_path / "f", log=False)
+    with pytest.raises(dl.FetchError):
+        dl.download(remote, tmp_path / "f", log=False)
     assert list(tmp_path.iterdir()) == []
 
 
@@ -118,7 +117,7 @@ def test_download_stops_when_response_is_larger_than_expected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload = b"ok"
-    served = {"http://big/f": payload + b"x" * (3 * fetch.CHUNK), "http://ok/f": payload}
+    served = {"http://big/f": payload + b"x" * (3 * dl.CHUNK), "http://ok/f": payload}
     reads: list[int] = []
 
     class CountingResponse(FakeResponse):
@@ -130,32 +129,30 @@ def test_download_stops_when_response_is_larger_than_expected(
     def fake_urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
         return CountingResponse(served[request.full_url])
 
-    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
     remote = RemoteFile(tuple(served), sha(payload), len(payload), "MIT")
     dest = tmp_path / "f"
-    fetch.download(remote, dest, log=False)
+    dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
     assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
     # O espelho grande parou no primeiro bloco, sem baixar o resto.
-    assert reads[0] == fetch.CHUNK and reads[1] == len(payload)
+    assert reads[0] == dl.CHUNK and reads[1] == len(payload)
 
 
 def test_download_reports_oversized_response(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        fetch.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"xyz")
-    )
+    monkeypatch.setattr(dl.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"xyz"))
     remote = RemoteFile(("https://mirror/f",), sha(b"xy"), 2, "MIT")
-    with pytest.raises(fetch.FetchError, match="maior que"):
-        fetch.download(remote, tmp_path / "f", log=False)
+    with pytest.raises(dl.FetchError, match="maior que"):
+        dl.download(remote, tmp_path / "f", log=False)
     assert list(tmp_path.iterdir()) == []
 
 
 def test_download_rejects_other_schemes(tmp_path: Path) -> None:
     remote = RemoteFile(("file:///etc/passwd",), sha(b"y"), 1, "MIT")
-    with pytest.raises(fetch.FetchError, match="esquema"):
-        fetch.download(remote, tmp_path / "f", log=False)
+    with pytest.raises(dl.FetchError, match="esquema"):
+        dl.download(remote, tmp_path / "f", log=False)
 
 
 def ar_archive(members: dict[str, bytes]) -> bytes:
@@ -182,5 +179,5 @@ def test_deb_data_tar_xz(tmp_path: Path) -> None:
 def test_deb_with_bad_ar_header(tmp_path: Path) -> None:
     deb = tmp_path / "x.deb"
     deb.write_bytes(b"!<arch>\n" + b"data.tar.xz/    " + b"x" * 32 + b"tamanho!!!" + b"`\n")
-    with pytest.raises(fetch.FetchError, match="cabeçalho"):
+    with pytest.raises(dl.FetchError, match="cabeçalho"):
         fetch.deb_data_tar(deb)

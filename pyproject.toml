@@ -14,12 +14,34 @@ dependencies = [
 [project.scripts]
 bme-eval = "be_my_ears.eval.cli:main"
 
+[project.optional-dependencies]
+models = [
+    "audioread==3.1.0",
+    "basic-pitch==0.4.0",
+    "demucs==4.1.0",
+    "librosa==1.0.1",
+    "onnxruntime==1.32.0",
+    "piano-transcription-inference==0.0.6",
+    "setuptools>=77,<81",
+    "torch==2.15.0",
+]
+
 [dependency-groups]
 dev = [
     "pyright",
     "pytest",
     "ruff",
 ]
+
+[tool.uv]
+# O PyTorch não publica mais wheels para macOS em Intel, e o Demucs pede numpy < 2 lá. Pôr esse
+# marcador só nas dependências do extra `models` não basta (o uv ainda resolve o extra para a
+# plataforma e cai no numpy < 2), então o projeto inteiro deixa de instalar nela (ADR-0012).
+environments = ["sys_platform != 'darwin' or platform_machine == 'arm64'"]
+# O Basic Pitch 0.4.0 exige TensorFlow < 2.15.1, que não tem wheel para o Python 3.12. O eval
+# usa o modelo ONNX que vem no próprio pacote (onnxruntime), então os runtimes alternativos
+# (TensorFlow, Core ML, TFLite) ficam fora da resolução (ADR-0012).
+exclude-dependencies = ["tensorflow", "tensorflow-macos", "coremltools", "tflite-runtime"]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

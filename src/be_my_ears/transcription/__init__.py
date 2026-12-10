@@ -6,10 +6,12 @@ pipeline. Ela só produz notas; não sabe de compassos nem de mãos (docs/archit
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Protocol
 
-from be_my_ears.notes import Note
+from be_my_ears.notes import Note, sorted_notes
 
 
 class Transcriber(Protocol):
@@ -26,3 +28,25 @@ class Transcriber(Protocol):
         ...
 
     def transcribe(self, audio_path: Path) -> list[Note]: ...
+
+
+def notes_from_events(events: Iterable[tuple[float, float, int, float]]) -> list[Note]:
+    """Converte eventos brutos de um modelo (onset, offset, pitch, velocity) em notas.
+
+    A velocity é arredondada e limitada a 1-127; onsets negativos viram 0. Eventos com tempo não
+    finito, sem duração (offset ≤ onset) ou com pitch fora de 0-127 são descartados: não são
+    notas tocáveis. O resultado sai na ordem canônica (`sorted_notes`).
+    """
+    notes: list[Note] = []
+    for onset, offset, pitch, velocity in events:
+        if not (math.isfinite(onset) and math.isfinite(offset)):
+            continue
+        start = max(0.0, float(onset))
+        end = float(offset)
+        if end <= start:
+            continue
+        if not 0 <= pitch <= 127:
+            continue
+        vel = round(velocity) if math.isfinite(velocity) else 1
+        notes.append(Note(start, end, int(pitch), min(127, max(1, vel))))
+    return sorted_notes(notes)

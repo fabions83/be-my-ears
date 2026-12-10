@@ -12,20 +12,11 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import cast
 
+from be_my_ears.download import RemoteFile
 from be_my_ears.eval.gm import Timbre
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _EXCERPT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-
-
-@dataclass(frozen=True)
-class RemoteFile:
-    """Arquivo baixado da internet, verificado por SHA-256 antes de ser usado."""
-
-    urls: tuple[str, ...]
-    sha256: str
-    size: int
-    license: str
 
 
 @dataclass(frozen=True)

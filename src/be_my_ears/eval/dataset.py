@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pretty_midi
 
+from be_my_ears.download import sha256_file
 from be_my_ears.eval import render
 from be_my_ears.eval.excerpt import build_excerpt_midis, notes_of, write_and_reload
-from be_my_ears.eval.fetch import fetch_all, midi_path, sha256_file, soundfont_path
+from be_my_ears.eval.fetch import fetch_all, midi_path, soundfont_path
 from be_my_ears.eval.gm import Timbre
 from be_my_ears.eval.manifest import ExcerptSpec, Manifest
 from be_my_ears.notes import Note, read_notes, write_notes
