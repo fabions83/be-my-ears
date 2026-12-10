@@ -3,7 +3,8 @@
 A sessão principal é a que conversa com o humano. Leia este arquivo **antes de delegar uma
 issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue até o PR é do
 `implementer` e está em `.claude/agents/implementer.md`; os avisos no Slack, em
-`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007 e ADR-0008.
+`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0008 e
+ADR-0011.
 
 ## Delegar
 
@@ -61,6 +62,16 @@ A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `im
   `git worktree list --porcelain`). Qualquer outro caso é pergunta para o humano: a pasta pode
   ser dele ou estar em uso por outra sessão.
 
+## Parada sem PR nem pergunta
+
+O `implementer` costumava encerrar logo depois de uma revisão (em geral o `/security-review`),
+devolvendo só o relatório dela, sem PR e sem pergunta. O hook `SubagentStop` do
+`review_gate.py` pede uma vez que ele continue quando a mensagem final não traz o link do PR
+nem os "Dados de retomada" (ADR-0011). Se ainda assim ele encerrar desse jeito, a sessão
+principal o retoma com `SendMessage`, **sem perguntar ao humano**: diz que siga do passo em
+que estava, até o PR aberto, e informa a branch e o SHA que ele deixou. Não é parada com
+pergunta: nada vai para o humano.
+
 ## Pedidos que não exigem decisão do humano
 
 A sessão principal atende sozinha, e depois retoma o agente:
@@ -80,6 +91,7 @@ dito o contrário.
 - Antes do PR, o `implementer` roda três revisões no commit final: `/security-review`,
   `/code-review` e o agente `code-reviewer`, este obrigatório (ADR-0005).
 - O hook `.claude/hooks/review_gate.py` só confere os dois skills, o formato do comando que
-  cria o PR e se o corpo do PR menciona as revisões exigidas. É **trava de processo, não
-  barreira de segurança**: o controle real é a aprovação humana do PR na `main` protegida. A
-  revisão do `code-reviewer` o humano confere pelo resumo no corpo do PR.
+  cria o PR e se o corpo do PR menciona as revisões exigidas; na parada do `implementer`, ele
+  pede uma vez que o agente continue (veja "Parada sem PR nem pergunta"). É **trava de
+  processo, não barreira de segurança**: o controle real é a aprovação humana do PR na `main`
+  protegida. A revisão do `code-reviewer` o humano confere pelo resumo no corpo do PR.

@@ -454,9 +454,26 @@ def test_plugin_prefixed_skill_and_typed_command_record(code_repo: Path) -> None
     assert gate(code_repo, PR).returncode == 0
 
 
-@pytest.mark.parametrize("args", ["42", "main..HEAD", "outra-branch", "foque no hook", "ultra"])
+@pytest.mark.parametrize(
+    "args", ["42", "main..HEAD", "outra-branch", "foque no hook", "ultra", "feature main", "main"]
+)
 def test_review_with_explicit_target_is_not_recorded(code_repo: Path, args: str) -> None:
     record(code_repo, "code-review", args)
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
+
+
+@pytest.mark.parametrize("args", ["feature", "high feature", "feature --max-findings 5"])
+def test_review_with_current_branch_as_target_is_recorded(code_repo: Path, args: str) -> None:
+    record(code_repo, "code-review", args)
+    record_prompt(code_repo, f"/security-review {args}")
+    assert gate(code_repo, PR).returncode == 0
+
+
+def test_branch_target_does_not_count_when_head_is_elsewhere(code_repo: Path) -> None:
+    run_git(code_repo, "checkout", "-q", "--detach")
+    record(code_repo, "code-review", "feature")
+    run_git(code_repo, "checkout", "-q", "feature")
     record(code_repo, "security-review")
     assert gate(code_repo, PR).returncode == 2
 
@@ -478,6 +495,91 @@ def test_unrelated_skill_does_not_record(code_repo: Path) -> None:
     record(code_repo, "simplify")
     record(code_repo, "security-review")
     assert gate(code_repo, PR).returncode == 2
+
+
+# --- parada do implementer (subcomando stop) -----------------------------------------------
+
+PR_LINK = "https://github.com/dono/repo/pull/12"
+
+
+def stop(
+    message: str | None, *, agent: str = "implementer", active: object = False
+) -> subprocess.CompletedProcess[str]:
+    payload: dict[str, object] = {
+        "hook_event_name": "SubagentStop",
+        "agent_type": agent,
+        "stop_hook_active": active,
+    }
+    if message is not None:
+        payload["last_assistant_message"] = message
+    return hook("stop", payload, Path.cwd())
+
+
+def blocks(result: subprocess.CompletedProcess[str]) -> bool:
+    assert result.returncode == 0
+    if not result.stdout.strip():
+        return False
+    output = json.loads(result.stdout)
+    assert output["decision"] == "block"
+    assert "Antes do PR" in output["reason"]
+    return True
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "## Security Review\n\nNenhuma vulnerabilidade encontrada.",
+        "",
+        None,
+        "Veja https://github.com/dono/repo/pulls",
+    ],
+)
+def test_implementer_stopping_without_pr_or_resume_data_is_asked_to_continue(
+    message: str | None,
+) -> None:
+    assert blocks(stop(message))
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"PR aberto: {PR_LINK}",
+        "Pergunta: A ou B?\n\nDados de retomada: branch agent/bme-1-x, SHA abc123.",
+        "DADOS DE RETOMADA",
+    ],
+)
+def test_implementer_with_pr_link_or_resume_data_may_stop(message: str) -> None:
+    assert not blocks(stop(message))
+
+
+@pytest.mark.parametrize("active", [True, None, "false"])
+def test_second_stop_always_passes(active: object) -> None:
+    assert not blocks(stop("## Security Review", active=active))
+
+
+@pytest.mark.parametrize("agent", ["code-reviewer", "eval-runner", "", "implementer-x"])
+def test_other_agents_are_not_held(agent: str) -> None:
+    assert not blocks(stop("relatório", agent=agent))
+
+
+def test_plugin_prefixed_implementer_is_held() -> None:
+    assert blocks(stop("relatório", agent="plugin:implementer"))
+
+
+def test_stop_ignores_other_events_and_bad_input() -> None:
+    other = hook("stop", {"hook_event_name": "Stop", "agent_type": "implementer"}, Path.cwd())
+    assert not blocks(other)
+    garbage = subprocess.run(
+        [HOOK_PYTHON, str(HOOK), "stop"], input="não é json", capture_output=True, text=True
+    )
+    assert not blocks(garbage)
+
+
+def test_settings_wire_stop_hook_only_for_implementer() -> None:
+    settings = json.loads((HOOK.parents[1] / "settings.json").read_text())
+    entries = settings["hooks"]["SubagentStop"]
+    assert [e["matcher"] for e in entries] == ["implementer"]
+    assert entries[0]["hooks"][0]["command"].endswith('review_gate.py" stop')
 
 
 # --- robustez ----------------------------------------------------------------------------

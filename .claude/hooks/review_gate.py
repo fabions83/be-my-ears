@@ -11,9 +11,13 @@ a confere é o humano, pelo corpo do PR.
 
 Subcomandos (ligados em .claude/settings.json):
 
-  record  PostToolUse (Skill) e UserPromptSubmit: quando uma das revisões roda sobre o HEAD,
-          grava um marcador em `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
+  record  PostToolUse (Skill) e UserPromptSubmit: quando uma das revisões roda sobre o HEAD
+          (sem alvo, ou com o nome da branch atual como alvo), grava um marcador em
+          `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
+  stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem link
+          de PR nem dados de retomada na última mensagem, pede uma vez que ele continue
+          (ADR-0011). O `stop_hook_active` impede o loop: a segunda parada sempre passa.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -80,6 +84,20 @@ EXPANSION_CHARS = frozenset("$`{}*?[]~")
 PULLS_ENDPOINT_RE = re.compile(r"/pulls/?(?![\w/-])")
 API_WRITE_RE = re.compile(
     r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
+)
+
+# Parada do `implementer` (subcomando stop, ADR-0011): a última mensagem precisa trazer o
+# link do PR aberto ou os dados de retomada de uma parada de propósito.
+STOP_AGENT = "implementer"
+PR_URL_RE = re.compile(r"github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+RESUME_RE = re.compile(r"dados de retomada", re.IGNORECASE)
+STOP_REASON = (
+    "Hook de parada do implementer (.claude/hooks/review_gate.py, ADR-0011): você ia encerrar "
+    "sem o link do PR e sem os dados de retomada. Se acabou de rodar uma revisão (ex.: "
+    "/security-review), o relatório dela não encerra a sua tarefa: siga para o próximo passo "
+    'de "Antes do PR" em .claude/agents/implementer.md (próxima revisão, correções, push, '
+    'PR, Slack e Linear). Se está parando de propósito ("Pare e pergunte"), encerre de novo '
+    "com a pergunta e os dados de retomada."
 )
 
 CANONICAL = (
@@ -182,23 +200,40 @@ def review_in_event(data: dict[str, object]) -> tuple[str, str] | None:
     return (name, field(data, "tool_input", "args")) if name in REVIEWS else None
 
 
-def reviews_head(args: str) -> bool:
-    """A revisão cobre o HEAD? Só quando os argumentos são nível e flags; qualquer alvo
-    (número de PR, branch, intervalo, texto livre) não conta."""
+def current_branch(cwd: Path) -> str | None:
+    try:
+        return git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
+    except GitError:
+        return None
+
+
+def reviews_head(args: str, cwd: Path) -> bool:
+    """A revisão cobre o HEAD? Sim quando os argumentos são só nível e flags, ou quando o
+    único alvo é o nome da branch em que o HEAD está. Outro alvo (número de PR, outra
+    branch, intervalo, SHA, texto livre) não conta."""
     words = args.split()
-    for i, word in enumerate(words):
-        is_flag_value = i > 0 and words[i - 1] == "--max-findings"
-        if not (word.startswith("-") or word in REVIEW_LEVELS or is_flag_value):
-            return False
-    return True
+    targets = [
+        word
+        for i, word in enumerate(words)
+        if not (
+            word.startswith("-")
+            or word in REVIEW_LEVELS
+            or (i > 0 and words[i - 1] == "--max-findings")
+        )
+    ]
+    if not targets:
+        return True
+    return len(targets) == 1 and targets[0] == current_branch(cwd)
 
 
 def cmd_record() -> int:
     data = read_input()
     found = review_in_event(data)
-    if found is None or not reviews_head(found[1]):
+    if found is None:
         return 0
     cwd = event_cwd(data)
+    if not reviews_head(found[1], cwd):
+        return 0
     try:
         target = markers_dir(cwd, git(cwd, "rev-parse", "HEAD"))
     except GitError:
@@ -375,6 +410,34 @@ def cmd_gate() -> int:
     return 2
 
 
+# --- stop --------------------------------------------------------------------------------
+
+
+def stop_block_reason(data: dict[str, object]) -> str | None:
+    """Motivo para o `implementer` continuar, ou None se ele pode encerrar."""
+    if field(data, "hook_event_name") != "SubagentStop":
+        return None
+    if field(data, "agent_type").rsplit(":", 1)[-1] != STOP_AGENT:
+        return None
+    if data.get("stop_hook_active") is not False:
+        return None  # já continuou por causa deste hook (ou o campo falta): deixa encerrar
+    message = field(data, "last_assistant_message")
+    if PR_URL_RE.search(message) or RESUME_RE.search(message):
+        return None
+    return STOP_REASON
+
+
+def cmd_stop() -> int:
+    """Falha aberta: um erro aqui deixa o agente encerrar, em vez de prendê-lo."""
+    try:
+        reason = stop_block_reason(read_input())
+    except Exception:
+        return 0
+    if reason is not None:
+        print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    return 0
+
+
 def cmd_status() -> int:
     cwd = Path.cwd()
     try:
@@ -391,7 +454,7 @@ def cmd_status() -> int:
 
 
 def main(argv: list[str]) -> int:
-    commands = {"record": cmd_record, "gate": cmd_gate, "status": cmd_status}
+    commands = {"record": cmd_record, "gate": cmd_gate, "stop": cmd_stop, "status": cmd_status}
     if len(argv) != 2 or argv[1] not in commands:
         print(f"uso: {Path(argv[0]).name} {{{'|'.join(commands)}}}", file=sys.stderr)
         return 1
