@@ -18,9 +18,9 @@ Subcomandos (ligados em .claude/settings.json):
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
   stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem uma
           linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede que ele
-          continue (ADR-0011). Um contador por agente, em
-          `<git-common-dir>/be-my-ears/stops/<agent_id>`, limita a STOP_MAX_BLOCKS pedidos:
-          depois disso a parada passa, e não há loop.
+          continue (ADR-0011). Um contador por agente e por commit, em
+          `<git-common-dir>/be-my-ears/stops/<agent_id>/<sha>`, limita a STOP_MAX_BLOCKS
+          pedidos no mesmo HEAD: depois disso a parada passa, e não há loop.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -100,8 +100,9 @@ STOP_MARKER_RE = re.compile(
     r"|pr:[*_]*\s*(?:\[[^\]\n]*\]\()?<?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
-# Quantas vezes, no máximo, o hook pede que o mesmo agente continue. Uma só não basta: o
-# agente pode parar depois do /security-review e de novo depois do /code-review.
+# Quantas vezes, no máximo, o hook pede que o mesmo agente continue no mesmo HEAD. Uma só não
+# basta: o agente pode parar depois do /security-review e de novo depois do /code-review. A
+# conta recomeça a cada commit novo (ex.: rodada de correção).
 STOP_MAX_BLOCKS = 3
 AGENT_ID_RE = re.compile(r"^[\w-]{1,128}$")
 STOP_REASON = (
@@ -255,8 +256,13 @@ def reviews_head(args: str, cwd: Path) -> bool:
     branch = current_branch(cwd)
     if len(targets) != 1 or targets[0] != branch:
         return False
+    head = resolve(cwd, "HEAD")
+    # O nome precisa levar ao HEAD também para quem o lê sem `refs/heads/` (o git prefere uma
+    # tag de mesmo nome à branch).
+    if resolve(cwd, branch) != head:
+        return False
     published = resolve(cwd, f"refs/remotes/origin/{branch}")
-    return published is None or published == resolve(cwd, "HEAD")
+    return published is None or published == head
 
 
 def cmd_record() -> int:
@@ -447,7 +453,7 @@ def cmd_gate() -> int:
 
 
 def take_stop_block(data: dict[str, object]) -> bool:
-    """Conta mais um pedido para este agente; False se o limite já foi atingido.
+    """Conta mais um pedido para este agente no HEAD atual; False se o limite já foi atingido.
 
     Sem `agent_id` válido ou fora de um repositório git, não há onde contar: vale o
     `stop_hook_active` (um pedido só, enquanto o agente não tiver continuado por um hook)."""
@@ -455,7 +461,8 @@ def take_stop_block(data: dict[str, object]) -> bool:
     try:
         if not AGENT_ID_RE.match(agent_id):
             raise GitError("agent_id inválido")
-        counter = state_dir(event_cwd(data)) / "stops" / agent_id
+        cwd = event_cwd(data)
+        counter = state_dir(cwd) / "stops" / agent_id / git(cwd, "rev-parse", "HEAD")
     except GitError:
         return data.get("stop_hook_active") is False
     try:

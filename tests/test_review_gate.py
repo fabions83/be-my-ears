@@ -502,11 +502,19 @@ def test_record_ignores_missing_cwd(tmp_path: Path) -> None:
     assert result.stderr == ""
 
 
-def test_branch_target_counts_when_a_tag_has_the_same_name(code_repo: Path) -> None:
-    run_git(code_repo, "tag", "feature", "main")
+def test_branch_target_counts_when_a_same_name_tag_is_at_head(code_repo: Path) -> None:
+    run_git(code_repo, "tag", "feature", "HEAD")
     record(code_repo, "code-review", "feature")
     record(code_repo, "security-review")
     assert gate(code_repo, PR).returncode == 0
+
+
+def test_branch_target_does_not_count_when_a_same_name_tag_is_elsewhere(code_repo: Path) -> None:
+    # `feature` sem refs/heads/ leva à tag (em main): o skill revisaria outro commit.
+    run_git(code_repo, "tag", "feature", "main")
+    record(code_repo, "code-review", "feature")
+    record(code_repo, "security-review")
+    assert gate(code_repo, PR).returncode == 2
 
 
 def test_review_with_level_and_flags_is_recorded(code_repo: Path) -> None:
@@ -612,8 +620,12 @@ def test_counter_allows_a_few_blocks_per_agent_then_lets_it_stop(repo: Path) -> 
     results = [stop(report, agent_id="a1", active=True, cwd=repo) for _ in range(4)]
     assert [blocks(r) for r in results] == [True, True, True, False]
     assert blocks(stop(report, agent_id="a2", cwd=repo))  # outro agente, outra conta
-    counter = Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears/stops/a1"
-    assert counter.read_text().strip() == "3"
+    head = run_git(repo, "rev-parse", "HEAD")
+    stops = Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears/stops"
+    assert (stops / "a1" / head).read_text().strip() == "3"
+    # Commit novo (rodada de correção): a conta recomeça.
+    commit(repo, "src/fix.py")
+    assert blocks(stop(report, agent_id="a1", active=True, cwd=repo))
 
 
 def test_marker_line_does_not_spend_the_counter(repo: Path) -> None:

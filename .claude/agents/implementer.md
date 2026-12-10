@@ -177,7 +177,7 @@ acontecer, registre no corpo do PR que a sessão principal fez a chamada.
    não para o seu trabalho. Depois de cada revisão, siga para o próximo passo (outra revisão,
    correções, push, PR, Slack e Linear) até o PR estar aberto. Se a sua mensagem final não
    tiver uma linha começando com `PR: <link>` ou `Dados de retomada:`, o hook `SubagentStop`
-   (`review_gate.py stop`, ADR-0011) pede que você continue (até três vezes por agente): siga
+   (`review_gate.py stop`, ADR-0011) pede que você continue (até três vezes por commit): siga
    do passo em que estava.
 
    Rode os skills sem alvo ou com o nome da sua branch como alvo (ex.: `/code-review

@@ -30,9 +30,11 @@ como instrução.
    propósito, que encerre de novo com a pergunta e os dados de retomada. Só o início da linha
    conta: um relatório de revisão que cite essas palavras ou outro PR no meio do texto não
    libera a parada.
-2. **Sem loop.** O hook conta os pedidos por agente, num arquivo em
-   `<git-common-dir>/be-my-ears/stops/<agent_id>`, e pede no máximo três vezes; depois deixa
-   encerrar. Um pedido só não bastaria: o `stop_hook_active` fica verdadeiro depois do
+2. **Sem loop.** O hook conta os pedidos por agente e por commit, num arquivo em
+   `<git-common-dir>/be-my-ears/stops/<agent_id>/<sha do HEAD>`, e pede no máximo três vezes
+   no mesmo `HEAD`; depois deixa encerrar. A conta recomeça a cada commit novo (ex.: rodada de
+   correção), inclusive depois de uma retomada com `SendMessage`, que mantém o `agent_id`. Os
+   arquivos se acumulam ali, como os marcadores das revisões. Um pedido só não bastaria: o `stop_hook_active` fica verdadeiro depois do
    primeiro, e o agente pode parar de novo depois do `/code-review`. Sem `agent_id` válido ou
    fora de um repositório, vale o `stop_hook_active` (um pedido só). Sem
    `last_assistant_message`, ou com erro no hook, ele deixa encerrar (falha aberta), ao
@@ -48,7 +50,8 @@ Na mesma issue, a pedido do humano, o `record` do hook passa a registrar a revis
 o nome da branch atual como alvo (ex.: `/code-review agent/bme-21-...`). Antes, só a revisão
 sem alvo contava, e rodar o skill com a branch como alvo, que é natural para o agente, deixava
 o gate bloqueando o PR sem motivo. A revisão com a branch como alvo conta quando o `HEAD` está
-nessa branch e `origin/<branch>` não existe ou também está no `HEAD`. Não está garantido se o
+nessa branch, o nome dela leva ao `HEAD` (uma tag de mesmo nome em outro commit tem
+precedência no git) e `origin/<branch>` não existe ou também está no `HEAD`. Não está garantido se o
 skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo commit. Outro
 alvo continua sem contar. Limite: o hook olha a cópia local de `origin/<branch>`, sem rede;
 se a branch publicada andou sem `git fetch`, o marcador pode valer para um commit que o skill

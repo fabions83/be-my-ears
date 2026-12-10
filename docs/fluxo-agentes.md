@@ -66,11 +66,11 @@ A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `im
 
 O `implementer` costumava encerrar logo depois de uma revisão (em geral o `/security-review`),
 devolvendo só o relatório dela, sem PR e sem pergunta. O hook `SubagentStop` do
-`review_gate.py` pede que ele continue (até três vezes) quando a mensagem final não tem uma
-linha começando com `PR: <link>` ou `Dados de retomada:` (ADR-0011). Se ainda assim ele
-encerrar desse jeito, a sessão principal o retoma com `SendMessage`, **sem perguntar ao
-humano**: diz que siga do passo em que estava, até o PR aberto, e informa a branch e o SHA
-que ele deixou. Não é parada com pergunta: nada vai para o humano.
+`review_gate.py` pede que ele continue (até três vezes por commit) quando a mensagem final
+não tem uma linha começando com `PR: <link>` ou `Dados de retomada:` (ADR-0011). Se ainda
+assim ele encerrar desse jeito, a sessão principal o retoma com `SendMessage`, **sem
+perguntar ao humano**: diz que siga do passo em que estava, até o PR aberto, e informa a
+branch e o SHA que ele deixou. Não é parada com pergunta: nada vai para o humano.
 
 ## Pedidos que não exigem decisão do humano
 
