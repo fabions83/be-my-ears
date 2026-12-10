@@ -8,7 +8,7 @@ Regras:
 - O MIDI precisa ter bateria, baixo, guitarra, uma faixa de voz/melodia e uma faixa de teclado
   (piano, órgão ou synth lead/pad) que não pareça ser a voz.
 - Janela de 30 s com início múltiplo de 5 s, com o máximo de notas do teclado, desde que o
-  teclado tenha `MIN_KEYBOARD_ONSETS` notas depois do corte (as que entram no gabarito) e cada
+  teclado tenha `MIN_KEYBOARD_NOTES` notas depois do corte (as que entram no gabarito) e cada
   parte da banda tenha `MIN_BAND_ONSETS` onsets.
 - O teclado não pode dobrar a voz (mesmo pitch ou oitava, ±50 ms) em mais da metade das notas
   da voz: o eval mediria a voz substituta, não o teclado.
@@ -34,7 +34,7 @@ from be_my_ears.eval.excerpt import END_GUARD, RESET_ALL_CONTROLLERS, cut_notes
 from be_my_ears.eval.gm import Timbre
 
 WINDOW_STEP = 5.0
-MIN_KEYBOARD_ONSETS = 40
+MIN_KEYBOARD_NOTES = 40
 MIN_BAND_ONSETS = 5
 MAX_VOICE_DOUBLING = 0.5
 MIN_CONTROLLER_LEVEL = 20
@@ -52,7 +52,7 @@ class Candidate:
     voice_track: int
     band_tracks: tuple[int, ...]
     start: float
-    keyboard_onsets: int
+    keyboard_notes: int
 
 
 def _onsets(track: pretty_midi.Instrument, start: float, stop: float) -> list[tuple[float, int]]:
@@ -121,9 +121,9 @@ def candidates_in(
                 for group in groups
             )
             if (
-                kept >= MIN_KEYBOARD_ONSETS
+                kept >= MIN_KEYBOARD_NOTES
                 and band_ok
-                and (best is None or kept > best.keyboard_onsets)
+                and (best is None or kept > best.keyboard_notes)
                 and _doubling(keys, _onsets(tracks[voice], start, stop)) <= MAX_VOICE_DOUBLING
                 and _controllers_ok(track, start, start + duration)
             ):
@@ -136,7 +136,7 @@ def candidates_in(
                     voice_track=voice,
                     band_tracks=band,
                     start=start,
-                    keyboard_onsets=kept,
+                    keyboard_notes=kept,
                 )
             start += WINDOW_STEP
         if best is not None:
@@ -200,7 +200,7 @@ def select(archive: Path, *, duration: float, log: bool = True) -> list[Candidat
         order = list(Timbre)
         pick = min(
             options,
-            key=lambda c: (counts[c.timbre], order.index(c.timbre), -c.keyboard_onsets),
+            key=lambda c: (counts[c.timbre], order.index(c.timbre), -c.keyboard_notes),
         )
         chosen.append(pick)
         artists.add(_artist(name))

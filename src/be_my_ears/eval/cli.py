@@ -8,6 +8,7 @@ import json
 import platform
 import tempfile
 import time
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from hashlib import sha256
 from pathlib import Path
@@ -103,11 +104,15 @@ def _load_from_archive(
 
     Só vale o membro com o nome e o SHA-256 pedidos: um nome repetido no pacote não troca o MIDI.
     """
-    found = {
-        sha256(data).hexdigest(): pretty_midi.PrettyMIDI(io.BytesIO(data))
-        for name, data in iter_archive_midis(archive)
-        if name in members and sha256(data).hexdigest() == members[name]
-    }
+    found: dict[str, pretty_midi.PrettyMIDI] = {}
+    for name, data in iter_archive_midis(archive):
+        digest = sha256(data).hexdigest()
+        if members.get(name) != digest:
+            continue
+        with warnings.catch_warnings():
+            # Muitos MIDIs do Lakh têm eventos de tempo fora da faixa 0; o pretty_midi avisa.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            found[digest] = pretty_midi.PrettyMIDI(io.BytesIO(data))
     missing = sorted(name for name, digest in members.items() if digest not in found)
     if missing:
         raise ValueError(f"membros ausentes no pacote: {missing}")

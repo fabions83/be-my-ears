@@ -209,7 +209,7 @@ def test_keyboard_keeps_only_allowed_controllers() -> None:
         pretty_midi.ControlChange(11, 90, START + 0.5),
     ]
     ccs = {c.number for c in cut_keys(song).instruments[0].control_changes}
-    assert ccs == {0, 7, 10, 11, 32, 64, 66, 67, 91, 93}
+    assert ccs == {7, 10, 11, 64, 66, 67, 91, 93}
 
 
 def test_band_keeps_portamento_and_modulation() -> None:
@@ -249,7 +249,7 @@ def test_new_data_entry_msb_drops_older_history(tmp_path: Path) -> None:
         pretty_midi.ControlChange(6, 12, 0.6),
     ]
     ccs = ccs_after_write(cut_band_track(song), tmp_path)
-    # O MSB novo anula o histórico anterior, menos o último LSB.
+    # O MSB novo anula o histórico anterior; o LSB do canal vem antes dele.
     assert ccs == [(101, 0), (100, 0), (38, 30), (6, 12), (101, 0), (100, 0)]
 
 
@@ -285,3 +285,20 @@ def test_every_excerpt_midi_ends_at_the_window_end(tmp_path: Path) -> None:
         assert reloaded.get_end_time() == pytest.approx(DURATION, abs=0.001)
         assert [t.text for t in reloaded.text_events] == [END_MARKER]
     assert len(notes_of(keys)) == 1
+
+
+def test_msb_uses_the_channel_lsb_written_for_another_parameter(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    song.instruments[BASS].control_changes = [
+        pretty_midi.ControlChange(99, 1, 0.1),  # NRPN A
+        pretty_midi.ControlChange(98, 1, 0.1),
+        pretty_midi.ControlChange(38, 10, 0.2),
+        pretty_midi.ControlChange(99, 2, 0.3),  # NRPN B
+        pretty_midi.ControlChange(98, 2, 0.3),
+        pretty_midi.ControlChange(38, 20, 0.4),
+        pretty_midi.ControlChange(99, 1, 0.5),  # A de novo: o MSB usa o LSB 20 do canal
+        pretty_midi.ControlChange(98, 1, 0.5),
+        pretty_midi.ControlChange(6, 3, 0.6),
+    ]
+    ccs = ccs_after_write(cut_band_track(song), tmp_path)
+    assert ccs == [(99, 2), (98, 2), (38, 20), (99, 1), (98, 1), (38, 20), (6, 3), (99, 1), (98, 1)]

@@ -11,7 +11,7 @@ Regras do corte (as mesmas para o gabarito e para o áudio):
   anterior. Eventos cuja ordem importa vão em ticks sucessivos (~0,5 ms), na ordem original.
 - Notas iguais sobrepostas (mesmo pitch) são cortadas no onset da seguinte, como o MIDI exige.
 - O teclado é renderizado sem pitch bend e só com os controladores de `KEYBOARD_CONTROLLERS`
-  (banco, volume, expressão, pan, pedais, reverb e chorus), para o áudio bater com o gabarito:
+  (volume, expressão, pan, pedais, reverb e chorus), para o áudio bater com o gabarito:
   nada de (N)RPN, portamento, modo mono ou modulação, que mudam a altura ou juntam notas.
 - Todo MIDI do trecho termina com um evento neutro (texto) em `duração`: o FluidSynth para no
   último evento, e sem ele a cauda (release, reverb) seria cortada antes do fim do trecho.
@@ -47,12 +47,13 @@ RESET_BY_121 = frozenset({1, 11, 64, 65, 66, 67})
 # número do controlador, o que poria o data entry antes da seleção ou o reset depois do resto.
 ORDERED_CONTROLLERS = PARAMETER_CONTROLLERS | {RESET_ALL_CONTROLLERS}
 NULL = 127
-# Controladores que o teclado mantém (com `exact_pitch`): seleção de banco (0, 32, que escolhe o
-# timbre), volume, pan, expressão, pedais (sustain, sostenuto, soft), reverb, chorus e o "reset
-# all controllers". Os outros ficam de fora: (N)RPN (afinação, faixa de bend), portamento (5, 65,
-# 84), modo mono/poly (126, 127), modulação (1), "all notes off" e afins, que mudam a altura ou
-# o número de notas que soam.
-KEYBOARD_CONTROLLERS = frozenset({0, 32, 7, 10, 11, 64, 66, 67, 91, 93, RESET_ALL_CONTROLLERS})
+# Controladores que o teclado mantém (com `exact_pitch`): volume, pan, expressão, pedais (sustain,
+# sostenuto, soft), reverb, chorus e o "reset all controllers". Os outros ficam de fora: (N)RPN
+# (afinação, faixa de bend), portamento (5, 65, 84), modo mono/poly (126, 127), modulação (1),
+# "all notes off" e afins, que mudam a altura ou o número de notas que soam. A seleção de banco
+# (0, 32) também fica de fora: o pretty_midi grava o program change antes dela no mesmo tick,
+# então ela não teria efeito; o timbre vem só do programa.
+KEYBOARD_CONTROLLERS = frozenset({7, 10, 11, 64, 66, 67, 91, 93, RESET_ALL_CONTROLLERS})
 # Evento neutro no fim de cada MIDI do trecho (ver a docstring do módulo).
 END_MARKER = "bme-end"
 
@@ -65,18 +66,19 @@ def _select(param: Param) -> list[tuple[int, int]]:
     return [(101, msb), (100, lsb)] if kind == "rpn" else [(99, msb), (98, lsb)]
 
 
-def _add_data_event(events: list[tuple[int, int]], number: int, value: int) -> None:
+def _add_data_event(
+    events: list[tuple[int, int]], number: int, value: int, channel_lsb: int | None
+) -> None:
     """Acrescenta um data entry (6, 38) ou incremento (96, 97) ao histórico de um (N)RPN.
 
     O histórico é tocado na ordem original no início do trecho. Um data entry MSB (6) é uma
-    escrita absoluta: descarta o histórico anterior, menos o último LSB (38), que o FluidSynth
-    combina com o MSB. LSBs seguidos viram um só. Assim o histórico tem no máximo um LSB, o MSB
-    e o que veio depois dele; só incrementos depois do último MSB se acumulam, porque cada um
-    conta.
+    escrita absoluta: zera o histórico, que recomeça com o LSB (38) atual do canal
+    (`channel_lsb`, que pode ter sido escrito com outro parâmetro selecionado; o FluidSynth
+    combina o MSB com ele) e o MSB. LSBs seguidos viram um só. Depois do último MSB, LSBs e
+    incrementos intercalados se acumulam, porque cada um pode contar.
     """
     if number == DATA_ENTRY_MSB:
-        lsb = [e for e in events if e[0] == DATA_ENTRY_LSB][-1:]
-        events[:] = lsb
+        events[:] = [] if channel_lsb is None else [(DATA_ENTRY_LSB, channel_lsb)]
     elif number == DATA_ENTRY_LSB and events and events[-1][0] == DATA_ENTRY_LSB:
         events.pop()
     events.append((number, value))
@@ -96,6 +98,7 @@ def _controllers(
     selection = {"rpn": [NULL, NULL], "nrpn": [NULL, NULL]}
     active: str | None = None
     last_reset: float | None = None
+    channel_lsb: int | None = None  # CC 38 é do canal, não de um parâmetro
     inside: list[tuple[float, int, int]] = []
 
     for cc in sorted(source.control_changes, key=lambda c: c.time):
@@ -116,11 +119,14 @@ def _controllers(
             selection[kind][half] = cc.value
             active = kind
         elif cc.number in DATA_ENTRY:
+            lsb_before = channel_lsb
+            if cc.number == DATA_ENTRY_LSB:
+                channel_lsb = cc.value
             if active is None or selection[active] == [NULL, NULL]:
                 continue  # sem parâmetro selecionado, o data entry não tem efeito
             param: Param = (active, selection[active][0], selection[active][1])
             history = params.pop(param, [])
-            _add_data_event(history, cc.number, cc.value)
+            _add_data_event(history, cc.number, cc.value, lsb_before)
             params[param] = history  # reinsere: ordem da última escrita
         elif cc.number not in PARAMETER_CONTROLLERS:
             plain.pop(cc.number, None)

@@ -1,7 +1,6 @@
 # ADR-0002: Dados do eval sintético (Lakh `clean_midi` + FluidSynth, voz substituta)
 
-- **Status:** aceita (decisão 8 detalhada na BME-9: lista de controladores do teclado e evento
-  final em cada MIDI do trecho)
+- **Status:** aceita (ver "Revisões" no fim)
 - **Data:** 2026-12-07
 - **Issue:** BME-7
 
@@ -40,11 +39,10 @@ timbres de teclado equilibrados e cerca de 20 trechos de 30 s.
    começam antes do trecho ficam fora do áudio e do gabarito; offsets que atravessam o fim são
    cortados. O estado do canal no início do trecho é preservado (controladores, (N)RPN, pitch
    bend, reset). A faixa de teclado é renderizada sem pitch bend e só com uma lista de
-   controladores permitidos (banco, volume, expressão, pan, pedais, reverb e chorus), para o áudio ficar
-   na altura exata do gabarito e com uma nota soando por nota do gabarito: nada de (N)RPN,
-   portamento, modo mono ou modulação. Todo MIDI do trecho termina com um evento neutro no fim
-   da janela, para o FluidSynth renderizar a cauda (release, reverb) até o fim do trecho.
-   (Lista de controladores e evento final: BME-9.)
+   controladores permitidos (volume, expressão, pan, pedais, reverb e chorus), para o áudio
+   ficar na altura exata do gabarito e com uma nota soando por nota do gabarito: nada de
+   (N)RPN, portamento, modo mono ou modulação. Todo MIDI do trecho termina com um evento neutro
+   no fim da janela, para o FluidSynth renderizar a cauda (release, reverb) até o fim do trecho.
 9. **Métrica:** F1 de notas do `mir_eval.transcription` (onset ±50 ms, pitch exato, sem offset),
    média por trecho, reportada por cenário e por timbre.
 
@@ -98,3 +96,12 @@ Os hashes do manifesto foram calculados no primeiro download e conferidos por um
   em máquinas sem cache até acharmos outro espelho com o mesmo SHA-256.
 - A M1b pluga os candidatos na interface `Transcriber` (`be_my_ears.transcription`) e no
   registro `TRANSCRIBERS` da CLI.
+
+## Revisões
+
+- **2026-12-09 (BME-9):** a decisão 8 ganhou a lista de controladores permitidos no teclado
+  (antes só o (N)RPN saía; portamento, modo mono e modulação passavam) e o evento neutro no fim
+  de cada MIDI do trecho (antes o FluidSynth parava ~3 s depois do último evento, e o resto do
+  trecho virava silêncio). A seleção conta as notas que sobram depois do corte, e o piano-01
+  passou a começar em 45 s. `RENDER_VERSION` 6 e manifesto versão 2: resultados de antes não se
+  comparam com os novos.
