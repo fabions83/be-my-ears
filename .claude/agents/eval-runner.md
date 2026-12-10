@@ -44,3 +44,9 @@ F1 de notas com `mir_eval.transcription`: onset ±50 ms, pitch exato (SPEC §5.1
 Depois da tabela: os commits comparados (SHA da base e da branch), o tempo de execução e
 qualquer regressão (delta negativo) em algum cenário, destacada em negrito. Se o eval falhar,
 mostre o erro e não reporte números.
+
+## Avisos no Slack
+
+Você não avisa no `#bme-agentes` nem lê o Slack (ADR-0010). Quando algo dá errado, o erro vai
+na resposta, e quem te chamou o repassa ao humano: o `implementer`, com o aviso "deu errado";
+a sessão principal, direto na conversa.

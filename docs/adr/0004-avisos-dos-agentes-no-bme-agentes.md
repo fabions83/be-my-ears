@@ -1,7 +1,8 @@
 # ADR-0004: Avisos dos agentes num canal próprio (`#bme-agentes`), com progresso
 
 - **Status:** aceita (momentos e formato dos avisos do `implementer` substituídos pela
-  ADR-0009; regras de aviso movidas do `CLAUDE.md` pela ADR-0007)
+  ADR-0009; regras de aviso movidas do `CLAUDE.md` pela ADR-0007; "qualquer agente avisa"
+  e o comando de aviso do `code-reviewer` ajustados pela ADR-0010)
 - **Data:** 2026-12-08
 - **Issue:** BME-14
 
@@ -54,4 +55,8 @@ das notificações das integrações.
   checkout desatualizado falhar de forma visível (saída 1) em vez de postar no canal errado.
 - "Versão de `origin/main`" quer dizer a ref local: protege contra a branch em revisão, não
   contra quem já executa código na mesma máquina e pode mover a ref.
+- Limite da proteção: a definição do `code-reviewer` (`.claude/agents/code-reviewer.md`),
+  com o comando de aviso, vem do checkout de quem o chama, não de `origin/main`. Uma branch
+  pode, portanto, mudar o próprio comando que ele roda. O controle real é o humano revisar
+  toda mudança em `.claude/agents/` no PR, antes do merge na `main` protegida.
 - Mudar o canal ou os momentos dos avisos pede uma ADR nova.

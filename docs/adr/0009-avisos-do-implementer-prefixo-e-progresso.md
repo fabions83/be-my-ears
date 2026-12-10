@@ -1,6 +1,7 @@
 # ADR-0009: Avisos do `implementer` com prefixo de nome e progresso durante a implementação
 
-- **Status:** aceita
+- **Status:** aceita ("qualquer agente avisa quando algo dá errado" restrito ao `implementer`
+  e ao `code-reviewer` pela ADR-0010)
 - **Data:** 2026-12-08
 - **Issue:** BME-19
 

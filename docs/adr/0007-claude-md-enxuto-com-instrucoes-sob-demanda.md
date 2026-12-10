@@ -1,6 +1,7 @@
 # ADR-0007: `CLAUDE.md` enxuto, com as regras do fluxo lidas sob demanda
 
-- **Status:** aceita
+- **Status:** aceita (decisão 3 completada, `AGENT_PATHS` explicado e duas regras de volta
+  ao `CLAUDE.md` pela ADR-0010)
 - **Data:** 2026-12-08
 - **Issue:** BME-18
 
@@ -26,7 +27,10 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
      `'EOF'`, segredo no Keychain, conector só para leitura), lido antes de avisar ou de ler
      uma resposta. Os momentos de aviso de cada agente ficam na definição dele.
 3. O conteúdo das regras não muda com a mudança de lugar, salvo as decisões das ADR-0008 e
-   ADR-0009, tomadas no mesmo PR.
+   ADR-0009, tomadas no mesmo PR, e (acrescentado pela ADR-0010) três regras pequenas,
+   descritas nas Consequências: a sessão principal relê os docs do fluxo depois de um
+   fast-forward que os muda; as definições dos agentes, o `CLAUDE.md` e os hooks são lidos do
+   checkout dela; e o `code-reviewer` lê `docs/avisos-slack.md` na versão de `origin/main`.
 
 ## Alternativas consideradas
 
@@ -48,7 +52,8 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
   que ela os leia de novo antes de seguir (`docs/fluxo-agentes.md`, "Checkout em dia").
 - `docs/fluxo-agentes.md` e `docs/avisos-slack.md` configuram agentes: o hook
   `review_gate.py` não os trata como "só documentação", e mudá-los pede `/security-review`,
-  como mudar o `CLAUDE.md`.
+  como mudar o `CLAUDE.md`. O hook os reconhece pelo caminho exato (`AGENT_PATHS`): um doc
+  novo do fluxo entra nessa lista e no teste do hook (ADR-0010).
 - O `code-reviewer` lê `docs/avisos-slack.md` na versão de `origin/main`, como já faz com o
   script de aviso, para que a branch em revisão não mude as regras dele.
 - O `code-reviewer` passa a conferir também `docs/fluxo-agentes.md`, `docs/avisos-slack.md` e
