@@ -1,8 +1,8 @@
 """Candidatos da M1b com os modelos de verdade, num áudio sintético curto.
 
 Rodam só onde o extra `models` está instalado e os pesos já estão no cache local
-(`data/cache/models/` na raiz do repo). Os testes não baixam pesos: no CI, que não instala o
-extra (ADR-0012), eles são pulados.
+(`data/cache/models/` na raiz do repo), conferidos por SHA-256. Os testes não baixam pesos: no
+CI, que não instala o extra (ADR-0012), eles são pulados.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import numpy.typing as npt
 import pytest
 import soundfile
 
+from be_my_ears.download import is_verified
 from be_my_ears.models import BYTEDANCE_PIANO, HTDEMUCS, Weights
 from be_my_ears.notes import Note
 
@@ -30,7 +31,9 @@ def models_dir() -> Path:
 
 def needs(*modules: str, weights: Weights | None = None) -> pytest.MarkDecorator:
     missing = [m for m in modules if importlib.util.find_spec(m) is None]
-    if weights is not None and not (models_dir() / weights.filename).is_file():
+    if weights is not None and not is_verified(
+        models_dir() / weights.filename, weights.remote.sha256
+    ):
         missing.append(weights.filename)
     return pytest.mark.skipif(bool(missing), reason=f"sem {missing} (uv sync --extra models)")
 

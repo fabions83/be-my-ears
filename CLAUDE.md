@@ -35,7 +35,8 @@ O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push 
 
 ## Convenções
 
-- Código em `src/be_my_ears/`, testes em `tests/`. Tipagem completa; sem `Any` solto.
+- Código em `src/be_my_ears/`, testes em `tests/`. Tipagem completa; sem `Any` solto (exceção: os
+  adaptadores de modelos, ADR-0012).
 - Dependências só via `uv add`; `uv.lock` versionado. Versões de modelos fixadas (SPEC §4).
 - Docs e mensagens para humanos em português; identificadores de código em inglês.
 - Mudança no pipeline reporta o delta de F1 nos cenários A e B no PR (SPEC §5.2).

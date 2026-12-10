@@ -89,18 +89,18 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "audioread", marker = "extra == 'models'", specifier = ">=3.1.0" },
+    { name = "audioread", marker = "extra == 'models'", specifier = "==3.1.0" },
     { name = "basic-pitch", marker = "extra == 'models'", specifier = "==0.4.0" },
     { name = "demucs", marker = "extra == 'models'", specifier = "==4.1.0" },
-    { name = "librosa", marker = "extra == 'models'", specifier = ">=1.0.1" },
+    { name = "librosa", marker = "extra == 'models'", specifier = "==1.0.1" },
     { name = "mir-eval", specifier = ">=0.8.2" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "onnxruntime", marker = "extra == 'models'", specifier = ">=1.32.0" },
+    { name = "onnxruntime", marker = "extra == 'models'", specifier = "==1.32.0" },
     { name = "piano-transcription-inference", marker = "extra == 'models'", specifier = "==0.0.6" },
     { name = "pretty-midi", specifier = ">=0.2.11.post0" },
     { name = "setuptools", marker = "extra == 'models'", specifier = ">=77,<81" },
     { name = "soundfile", specifier = ">=0.14.0" },
-    { name = "torch", marker = "extra == 'models'", specifier = ">=2.15.0" },
+    { name = "torch", marker = "extra == 'models'", specifier = "==2.15.0" },
 ]
 provides-extras = ["models"]
 

@@ -21,8 +21,10 @@ guitarras, e os modelos de piano generalizarem mal para synth. As músicas de re
 ### Baseline (eval sintético, manifesto versão 2, 21 trechos de 30 s, 7 por timbre)
 
 F1 de notas (onset ±50 ms, pitch exato, média por trecho). No cenário A a separação não se
-aplica: só os transcritores rodam lá. O tempo é a média por trecho de 30 s (separação +
-transcrição, CPU, sem contar a carga do modelo).
+aplica: na comparação, só os transcritores rodam lá. A combinação escolhida também foi medida no A
+(última linha), porque é ela que o pipeline e o eval do M2 rodam nos dois cenários. O tempo é a
+média por trecho de 30 s (separação + transcrição, CPU, sem contar a carga do modelo; o primeiro
+trecho de cada rodada inclui o aquecimento do runtime).
 
 | Combinação | Cenário | Todos | Piano | Órgão | Synth | Tempo (s) |
 |---|---|---|---|---|---|---|
@@ -34,6 +36,7 @@ transcrição, CPU, sem contar a carga do modelo).
 | `htdemucs` "other" + ByteDance | B | **0,362** | **0,601** | 0,164 | 0,320 | 17,3 |
 | `htdemucs_6s` "piano" + Basic Pitch | B | 0,236 | 0,484 | 0,075 | 0,150 | 9,7 |
 | `htdemucs_6s` "piano" + ByteDance | B | 0,206 | 0,522 | 0,066 | 0,032 | 17,0 |
+| `htdemucs` "other" + Basic Pitch | A | 0,565 | 0,799 | 0,237 | 0,659 | 6,9 |
 
 Versões: `basic-pitch` 0.4.0 (modelo ONNX), `demucs` 4.1.0, `piano-transcription-inference`
 0.0.6, `torch` 2.15.0, `onnxruntime` 1.32.0, `librosa` 1.0.1, FluidSynth 2.6.3, Python 3.12.
@@ -49,6 +52,8 @@ Versões: `basic-pitch` 0.4.0 (modelo ONNX), `demucs` 4.1.0, `piano-transcriptio
   separação, perde para o Basic Pitch no synth (0,320 × 0,362) e no órgão (0,164 × 0,196). No
   total do B, as duas combinações com "other" empatam (0,362 × 0,358, diferença de 0,004 em
   21 trechos).
+- **No cenário A, a separação não custa F1:** `htdemucs` "other" + Basic Pitch dá 0,565, contra
+  0,566 do Basic Pitch sozinho.
 - **O órgão é o pior timbre em todos os candidatos**, até no cenário A (≈ 0,24), com precisão
   baixa (0,16 e 0,18): os transcritores inventam notas no órgão GM, rico em harmônicos.
 - **Tempo:** com Basic Pitch, uma música de 4 min (8 trechos de 30 s) leva cerca de 70 s na CPU;
@@ -67,8 +72,9 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
 
 - As bibliotecas ficam num extra opcional, `uv sync --extra models`. A instalação padrão e o CI
   não as instalam e não baixam pesos; o CI segue só com o smoke do eval.
-- Os pesos do Demucs e da ByteDance são baixados uma vez para `data/cache/models/` (ignorado
-  pelo git) e conferidos por SHA-256 (`be_my_ears.models`). Na escolha dos hashes, os 8 primeiros
+- Os pesos do Demucs e da ByteDance são baixados uma vez para `data/cache/models/` (no eval, a
+  pasta `models` ao lado do `--data-dir`, ou `--models-dir`; ignorado pelo git) e conferidos
+  por SHA-256 (`be_my_ears.models`). Na escolha dos hashes, os 8 primeiros
   dígitos do SHA-256 dos pesos do Demucs bateram com os do nome oficial do arquivo, e o MD5 do
   checkpoint da ByteDance bateu com o publicado no Zenodo. Os pesos do Basic Pitch vêm dentro do pacote, fixado pelo `uv.lock`.
 - Tudo roda local, na CPU. O Demucs roda sem `shifts` (o deslocamento aleatório que o CLI dele
