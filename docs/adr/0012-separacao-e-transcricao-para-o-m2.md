@@ -36,7 +36,7 @@ transcrição, CPU, sem contar a carga do modelo).
 | `htdemucs_6s` "piano" + ByteDance | B | 0,206 | 0,522 | 0,066 | 0,032 | 17,0 |
 
 Versões: `basic-pitch` 0.4.0 (modelo ONNX), `demucs` 4.1.0, `piano-transcription-inference`
-0.0.6, `torch` 2.15.0, `onnxruntime` 1.32.0, FluidSynth 2.6.3, Python 3.12.
+0.0.6, `torch` 2.15.0, `onnxruntime` 1.32.0, `librosa` 1.0.1, FluidSynth 2.6.3, Python 3.12.
 
 ### O que os números mostram
 
@@ -68,9 +68,9 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
 - As bibliotecas ficam num extra opcional, `uv sync --extra models`. A instalação padrão e o CI
   não as instalam e não baixam pesos; o CI segue só com o smoke do eval.
 - Os pesos do Demucs e da ByteDance são baixados uma vez para `data/cache/models/` (ignorado
-  pelo git) e conferidos por SHA-256 (`be_my_ears.models`). O Demucs também confere o prefixo do
-  hash que vai no nome do arquivo, e o MD5 do checkpoint da ByteDance bate com o publicado no
-  Zenodo. Os pesos do Basic Pitch vêm dentro do pacote, fixado pelo `uv.lock`.
+  pelo git) e conferidos por SHA-256 (`be_my_ears.models`). Na escolha dos hashes, os 8 primeiros
+  dígitos do SHA-256 dos pesos do Demucs bateram com os do nome oficial do arquivo, e o MD5 do
+  checkpoint da ByteDance bateu com o publicado no Zenodo. Os pesos do Basic Pitch vêm dentro do pacote, fixado pelo `uv.lock`.
 - Tudo roda local, na CPU. O Demucs roda sem `shifts` (o deslocamento aleatório que o CLI dele
   aplica por padrão), para que o mesmo áudio gere o mesmo stem (SPEC §4).
 - O Basic Pitch 0.4.0 pede TensorFlow < 2.15.1, que não tem wheel para o Python 3.12. O
@@ -78,7 +78,10 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
   (`exclude-dependencies`) e usa o modelo ONNX que vem no pacote, com o `onnxruntime`. É o
   mesmo modelo do artigo, em outro formato; não é troca de candidato.
 - O PyTorch não publica mais wheels para macOS em Intel, e o Demucs pede numpy < 2 lá. O
-  `pyproject.toml` tira o macOS em Intel da resolução (`environments`).
+  `pyproject.toml` tira o macOS em Intel da resolução (`environments`), e isso vale para o
+  projeto inteiro, não só para o extra: pôr o marcador só nas dependências do extra não
+  resolveu (o uv ainda resolve o extra para essa plataforma e esbarra no numpy < 2). Nela, nem
+  o `uv sync` básico instala.
 - O `resampy`, usado pelo Basic Pitch, ainda importa o `pkg_resources`, que saiu do
   `setuptools` 81. O extra fixa `setuptools` < 81.
 
@@ -91,7 +94,7 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
   do mix direto.
 - **Sem separação.** Rejeitada: perde 0,07 a 0,11 de F1 no cenário B.
 - **Basic Pitch com TensorFlow ou Core ML.** Sem TensorFlow compatível com o Python 3.12; o
-  Core ML só existe no macOS e daria resultados diferentes entre a máquina local e o Linux.
+  Core ML só existe no macOS e daria resultados diferentes entre plataformas.
 
 ## Consequências
 
@@ -106,6 +109,12 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
   stems quando o teclado está no "other" (SPEC §8).
 - Os pesos do Demucs (`.th`) são pickles do PyTorch e só são carregados depois de conferido o
   SHA-256. O checkpoint da ByteDance é carregado com `weights_only` (padrão do PyTorch ≥ 2.6).
+- As bibliotecas dos modelos não têm tipos completos e ficam fora do CI; o código as importa por
+  `require` (`ModuleType`) e converte logo o que sai delas para tipos do projeto (`Note`, arrays
+  do numpy). É uma exceção consciente ao "sem `Any` solto" do `CLAUDE.md`, limitada aos três
+  adaptadores (`separation/demucs.py`, `transcription/basic_pitch.py` e
+  `transcription/bytedance.py`); os testes locais com os modelos (`tests/test_models_local.py`)
+  cobrem o que o pyright não vê.
 - Os números valem para o soundfont GM do eval (ADR-0002): synths reais soam diferente. O F1 é
   um sinal para comparar candidatos, não uma promessa nas músicas reais.
 - O tempo medido depende da máquina e da carga dela na hora; é indicativo.

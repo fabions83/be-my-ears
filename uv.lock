@@ -73,9 +73,11 @@ models = [
     { name = "audioread" },
     { name = "basic-pitch" },
     { name = "demucs" },
+    { name = "librosa" },
     { name = "onnxruntime" },
     { name = "piano-transcription-inference" },
     { name = "setuptools" },
+    { name = "torch" },
 ]
 
 [package.dev-dependencies]
@@ -90,6 +92,7 @@ requires-dist = [
     { name = "audioread", marker = "extra == 'models'", specifier = ">=3.1.0" },
     { name = "basic-pitch", marker = "extra == 'models'", specifier = "==0.4.0" },
     { name = "demucs", marker = "extra == 'models'", specifier = "==4.1.0" },
+    { name = "librosa", marker = "extra == 'models'", specifier = ">=1.0.1" },
     { name = "mir-eval", specifier = ">=0.8.2" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "onnxruntime", marker = "extra == 'models'", specifier = ">=1.32.0" },
@@ -97,6 +100,7 @@ requires-dist = [
     { name = "pretty-midi", specifier = ">=0.2.11.post0" },
     { name = "setuptools", marker = "extra == 'models'", specifier = ">=77,<81" },
     { name = "soundfile", specifier = ">=0.14.0" },
+    { name = "torch", marker = "extra == 'models'", specifier = ">=2.15.0" },
 ]
 provides-extras = ["models"]
 

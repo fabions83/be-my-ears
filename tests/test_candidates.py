@@ -67,6 +67,7 @@ def test_notes_from_events_cleans_model_output() -> None:
         (2.0, 2.0, 62, 80.0),  # sem duração: fora
         (3.0, 3.5, 128, 80.0),  # pitch fora do MIDI: fora
         (4.0, math.inf, 62, 80.0),  # tempo não finito: fora
+        (math.nan, 1.2, 62, 80.0),  # onset NaN: fora (não vira nota em 0 s)
         (5.0, 5.5, 67, 300.0),  # velocity limitada a 127
     ]
     assert notes_from_events(events) == [
@@ -103,5 +104,5 @@ def test_weights_are_pinned(weights: models.Weights) -> None:
     assert remote.size > 0
     assert all(url.startswith("https://") for url in remote.urls)
     if weights.filename.startswith("demucs/"):
-        # O Demucs confere os 8 primeiros dígitos do SHA-256, que vão no nome do arquivo.
+        # O nome do arquivo segue o formato do Demucs: os 8 primeiros dígitos do SHA-256.
         assert weights.filename.removesuffix(".th").endswith(remote.sha256[:8])

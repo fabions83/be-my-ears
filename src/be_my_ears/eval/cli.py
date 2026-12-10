@@ -37,7 +37,14 @@ ORACLE = "oracle"
 TRANSCRIBERS: dict[str, TranscriberFactory] = dict(CANDIDATES)
 
 # Pacotes dos modelos cujas versões vão no contexto do resultado (SPEC §4).
-MODEL_PACKAGES = ("basic-pitch", "demucs", "onnxruntime", "piano-transcription-inference", "torch")
+MODEL_PACKAGES = (
+    "basic-pitch",
+    "demucs",
+    "librosa",
+    "onnxruntime",
+    "piano-transcription-inference",
+    "torch",
+)
 
 
 def make_transcriber(
@@ -71,13 +78,17 @@ def _run(args: argparse.Namespace) -> int:
     data_dir: Path = args.data_dir
     started = time.monotonic()
     models_dir: Path = args.models_dir or data_dir.parent / "models"
-    excerpts = build_dataset(manifest, data_dir, limit=args.limit)
-    transcriber = make_transcriber(args.transcriber, excerpts, models_dir=models_dir)
+    if args.transcriber == ORACLE:
+        excerpts = build_dataset(manifest, data_dir, limit=args.limit)
+        transcriber = make_transcriber(ORACLE, excerpts, models_dir=models_dir)
+    else:
+        # O candidato carrega antes do dataset: sem o extra `models`, falha antes de baixar.
+        transcriber = make_transcriber(args.transcriber, [], models_dir=models_dir)
+        excerpts = build_dataset(manifest, data_dir, limit=args.limit)
     context = {
         "manifest_version": str(manifest.version),
         "fluidsynth": render.fluidsynth_version(),
         "python": platform.python_version(),
-        "machine": platform.machine(),
         **model_versions(),
     }
     scenarios = [Scenario(s) for s in args.scenario] if args.scenario else list(Scenario)

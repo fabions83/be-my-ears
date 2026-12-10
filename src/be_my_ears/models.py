@@ -5,9 +5,9 @@ As bibliotecas dos modelos (PyTorch, Demucs, Basic Pitch, ByteDance) ficam no ex
 Elas são importadas só na hora do uso, por `require`, e o que sai delas é convertido logo para
 tipos nossos (`Note`, arrays do numpy).
 
-Os pesos são baixados uma vez para o diretório de modelos (padrão `data/cache/models/`, ignorado
-pelo git) e conferidos por SHA-256 antes de cada carga. Os pesos do Basic Pitch vêm dentro do
-próprio pacote, fixado pelo `uv.lock`.
+Os pesos são baixados uma vez para o diretório de modelos (no eval, `data/cache/models/`, ao
+lado do `--data-dir`; ignorado pelo git) e conferidos por SHA-256 antes de cada carga. Os pesos
+do Basic Pitch vêm dentro do próprio pacote, fixado pelo `uv.lock`.
 """
 
 from __future__ import annotations
@@ -18,8 +18,6 @@ from pathlib import Path
 from types import ModuleType
 
 from be_my_ears.download import RemoteFile, download
-
-DEFAULT_MODELS_DIR = Path("data/cache/models")
 
 
 class MissingModelDependency(RuntimeError):
@@ -46,7 +44,8 @@ class Weights:
 
 
 # Demucs v4 (Hybrid Transformer), pesos oficiais do repositório legado do Demucs. O nome do
-# arquivo é `<assinatura>-<8 primeiros dígitos do SHA-256>`, o formato que o Demucs confere.
+# arquivo segue o formato do Demucs, `<assinatura>-<8 primeiros dígitos do SHA-256>`; quem confere
+# o hash é o `fetch_weights` (o `load_model` do Demucs não olha o nome).
 HTDEMUCS = Weights(
     "demucs/955717e8-8726e21a.th",
     RemoteFile(

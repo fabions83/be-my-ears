@@ -101,3 +101,22 @@ def test_cli_accepts_candidates_and_scenarios() -> None:
 def test_cli_rejects_bad_usage(argv: list[str]) -> None:
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv)
+
+
+def test_candidate_loads_before_the_dataset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sem o extra `models`, o candidato falha antes de baixar e gerar os trechos."""
+    from be_my_ears.eval import cli
+    from be_my_ears.models import MissingModelDependency
+
+    def missing(models_dir: Path) -> HalfTranscriber:
+        raise MissingModelDependency("sem o extra")
+
+    def no_dataset(*args: object, **kwargs: object) -> list[RenderedExcerpt]:
+        raise AssertionError("não devia gerar o dataset")
+
+    monkeypatch.setitem(cli.TRANSCRIBERS, "basic-pitch", missing)
+    monkeypatch.setattr(cli, "build_dataset", no_dataset)
+    with pytest.raises(MissingModelDependency):
+        cli.main(["--data-dir", str(tmp_path / "eval"), "run", "--transcriber", "basic-pitch"])

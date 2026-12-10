@@ -33,15 +33,17 @@ class Transcriber(Protocol):
 def notes_from_events(events: Iterable[tuple[float, float, int, float]]) -> list[Note]:
     """Converte eventos brutos de um modelo (onset, offset, pitch, velocity) em notas.
 
-    A velocity é arredondada e limitada a 1-127; onsets negativos viram 0. Eventos sem duração
-    (offset ≤ onset) ou com pitch fora de 0-127 são descartados: não são notas tocáveis. O
-    resultado sai na ordem canônica (`sorted_notes`).
+    A velocity é arredondada e limitada a 1-127; onsets negativos viram 0. Eventos com tempo não
+    finito, sem duração (offset ≤ onset) ou com pitch fora de 0-127 são descartados: não são
+    notas tocáveis. O resultado sai na ordem canônica (`sorted_notes`).
     """
     notes: list[Note] = []
     for onset, offset, pitch, velocity in events:
+        if not (math.isfinite(onset) and math.isfinite(offset)):
+            continue
         start = max(0.0, float(onset))
         end = float(offset)
-        if not (math.isfinite(start) and math.isfinite(end)) or end <= start:
+        if end <= start:
             continue
         if not 0 <= pitch <= 127:
             continue

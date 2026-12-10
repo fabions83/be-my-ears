@@ -1,14 +1,13 @@
 """Candidatos da M1b com os modelos de verdade, num áudio sintético curto.
 
 Rodam só onde o extra `models` está instalado e os pesos já estão no cache local
-(`data/cache/models/`, ou `BME_MODELS_DIR`). Os testes não baixam pesos: no CI, que não instala o
+(`data/cache/models/` na raiz do repo). Os testes não baixam pesos: no CI, que não instala o
 extra (ADR-0012), eles são pulados.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import os
 from pathlib import Path
 
 import numpy as np
@@ -26,8 +25,7 @@ MELODY = [(0.5, 60), (1.0, 64), (1.5, 67)]
 
 
 def models_dir() -> Path:
-    env = os.environ.get("BME_MODELS_DIR")
-    return Path(env) if env else ROOT / "data" / "cache" / "models"
+    return ROOT / "data" / "cache" / "models"
 
 
 def needs(*modules: str, weights: Weights | None = None) -> pytest.MarkDecorator:
