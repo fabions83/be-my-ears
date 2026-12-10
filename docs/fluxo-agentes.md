@@ -21,7 +21,8 @@ issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
 pergunta com os **dados de retomada**: a branch, a pasta do worktree, o SHA do último commit
-dele e a rodada de revisão em que parou. Commits até esse SHA contam como conhecidos.
+dele, a rodada de revisão em que parou e o último aviso que enviou no Slack (para um
+`implementer` novo não repetir os avisos). Commits até esse SHA contam como conhecidos.
 
 ## Checkout em dia
 

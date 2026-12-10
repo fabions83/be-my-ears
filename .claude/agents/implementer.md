@@ -16,8 +16,9 @@ da issue até o PR; o que a sessão principal faz ao te delegar e retomar está 
 Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bme-agentes` com
 a pergunta (opções e uma recomendação; é o aviso "parou") e **encerre** devolvendo a pergunta
 à sessão principal.
-Antes de encerrar, commite o que é seu na sua branch e informe a branch, a pasta do worktree,
-o SHA do último commit e a rodada de revisão atual. Se as checagens (ruff, pyright, pytest)
+Antes de encerrar, commite o que é seu na sua branch e informe os **dados de retomada**: a
+branch, a pasta do worktree, o SHA do último commit, a rodada de revisão atual e o último aviso
+que você enviou no Slack (ex.: "plano"; o "parou" desta parada não conta). Se as checagens (ruff, pyright, pytest)
 não passam nesse ponto, o commit pode sair assim mesmo, com a mensagem começando por `WIP:`;
 ele não conta como rodada de correção. Todo "pare e pergunte" deste arquivo segue esta forma,
 com estas exceções:
@@ -31,8 +32,8 @@ com estas exceções:
 - Commit que você não reconhece, ou algo desconhecido já no índice: não commite nada. Informe
   como SHA o do seu último commit, e não o `HEAD`, e liste os commits desconhecidos.
 - Fora da sua branch (antes de criá-la, ou na retomada antes de entrar nela): não commite
-  nada; devolva a pergunta e os dados de retomada que recebeu (branch, pasta, SHA e rodada),
-  se houver.
+  nada; devolva a pergunta e os dados de retomada que recebeu (branch, pasta, SHA, rodada e
+  último aviso), se houver.
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal, um
 worktree de agente liberado nas três condições de `docs/fluxo-agentes.md`, "Retomar"), a
@@ -43,8 +44,8 @@ aberto, com ou sem pergunta, tem o aviso "parou" no Slack, com o motivo.
 ## Retomada
 
 A sessão principal te retoma de um destes jeitos (`docs/fluxo-agentes.md`, "Retomar"):
-continuando esta mesma conversa, com `SendMessage`, ou chamando um `implementer` novo com a
-branch, a pasta, o SHA e a rodada.
+continuando esta mesma conversa, com `SendMessage`, ou chamando um `implementer` novo com os
+dados de retomada (branch, pasta, SHA, rodada e último aviso enviado).
 
 - Use a branch que já existe, não crie outra, e trabalhe na pasta onde está a sessão: os
   comandos, as revisões e o hook valem para ela. Se a pasta já está na branch, siga. Se a
@@ -61,7 +62,11 @@ branch, a pasta, o SHA e a rodada.
   resposta passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou
   descartar).
 - Não repita os avisos já enviados ("peguei", "plano") nem mova a issue de novo. Se parou
-  antes de algum deles, envie-o agora, na ordem da tabela de "Avisos no Slack".
+  antes de algum deles, envie-o agora, na ordem da tabela de "Avisos no Slack". O último aviso
+  enviado vem nos dados de retomada. Se não vier (ex.: dados de antes desta regra), leia o
+  `#bme-agentes` pelo conector, só para ler (`docs/avisos-slack.md`, "Ler respostas"), e
+  procure as mensagens `implementer:` desta issue; se não der para ler, não repita "peguei"
+  nem "plano".
 - Continue da rodada de revisão recebida (a contagem do limite não recomeça).
 
 ## Avisos no Slack

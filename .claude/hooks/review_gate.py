@@ -60,6 +60,7 @@ MAX_BODY_CHARS = 1_000_000
 AGENT_DIRS = frozenset({".claude", ".claude-plugin"})
 AGENT_FILES = frozenset({"claude.md", "claude.local.md", "agents.md", "skill.md"})
 # Docs do fluxo de agentes, lidos sob demanda (ADR-0007): também configuram agentes.
+# Caminho exato: um doc novo do fluxo entra aqui e em tests/test_review_gate.py (ADR-0010).
 AGENT_PATHS = frozenset({"docs/fluxo-agentes.md", "docs/avisos-slack.md"})
 
 # Flags aceitas na forma canônica: VALUE_FLAGS recebem um valor, SWITCH_FLAGS não.
