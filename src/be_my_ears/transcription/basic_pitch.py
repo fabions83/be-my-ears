@@ -3,7 +3,7 @@
 Usa o modelo ONNX que vem no pacote `basic-pitch` (versão fixada no `uv.lock`), com o
 onnxruntime na CPU, e os limiares padrão do Basic Pitch 0.4.0. O pacote pede TensorFlow < 2.15.1,
 que não existe para o Python 3.12; por isso os runtimes TensorFlow, Core ML e TFLite ficam fora
-da instalação (ADR-0011).
+da instalação (ADR-0012).
 """
 
 from __future__ import annotations

@@ -36,7 +36,7 @@ dev = [
 environments = ["sys_platform != 'darwin' or platform_machine == 'arm64'"]
 # O Basic Pitch 0.4.0 exige TensorFlow < 2.15.1, que não tem wheel para o Python 3.12. O eval
 # usa o modelo ONNX que vem no próprio pacote (onnxruntime), então os runtimes alternativos
-# (TensorFlow, Core ML, TFLite) ficam fora da resolução (ADR-0011).
+# (TensorFlow, Core ML, TFLite) ficam fora da resolução (ADR-0012).
 exclude-dependencies = ["tensorflow", "tensorflow-macos", "coremltools", "tflite-runtime"]
 
 [build-system]

@@ -2,7 +2,7 @@
 
 Rodam só onde o extra `models` está instalado e os pesos já estão no cache local
 (`data/cache/models/`, ou `BME_MODELS_DIR`). Os testes não baixam pesos: no CI, que não instala o
-extra (ADR-0011), eles são pulados.
+extra (ADR-0012), eles são pulados.
 """
 
 from __future__ import annotations

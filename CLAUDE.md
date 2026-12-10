@@ -15,6 +15,7 @@ comente a dúvida na issue, siga a opção mais conservadora e registre a escolh
 
 ```sh
 uv sync                      # instala dependências (Python 3.12)
+uv sync --extra models       # + modelos de separação e transcrição (PyTorch etc.; fora do CI)
 uv run pytest                # testes
 uv run ruff check .          # lint
 uv run ruff format .         # formatação (CI roda com --check)
@@ -24,7 +25,10 @@ uv run bme-eval run          # eval sintético: F1 nos cenários A e B (precisa 
 
 O eval baixa os MIDIs e o soundfont na primeira vez (~350 MB, conferidos por SHA-256) para
 `data/cache/eval/` (ignorado pelo git) e gera os trechos ali. `--transcriber` escolhe o
-transcritor (hoje só `oracle`), `--output <arquivo>.json` grava o resultado. Detalhes na ADR-0002.
+transcritor (`oracle` ou um candidato da M1b, como `htdemucs-other+basic-pitch`; veja `--help`),
+`--scenario A|B` limita os cenários e `--output <arquivo>.json` grava o resultado. Os candidatos
+precisam do extra `models` (`uv run --extra models bme-eval run ...`) e baixam os pesos para
+`data/cache/models/` (~310 MB, conferidos por SHA-256). Detalhes na ADR-0002 e na ADR-0012.
 
 O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push para `main`.
 

@@ -1,4 +1,4 @@
-"""Modelos de áudio: dependências opcionais e pesos fixados por SHA-256 (SPEC §4, ADR-0011).
+"""Modelos de áudio: dependências opcionais e pesos fixados por SHA-256 (SPEC §4, ADR-0012).
 
 As bibliotecas dos modelos (PyTorch, Demucs, Basic Pitch, ByteDance) ficam no extra `models`
 (`uv sync --extra models`), fora da instalação padrão: o CI não as instala nem baixa pesos.
@@ -33,7 +33,7 @@ def require(module: str) -> ModuleType:
     except ImportError as exc:
         raise MissingModelDependency(
             f"falha ao importar {module} ({exc}); as bibliotecas de modelos vêm com "
-            "`uv sync --extra models` (ADR-0011)"
+            "`uv sync --extra models` (ADR-0012)"
         ) from exc
 
 

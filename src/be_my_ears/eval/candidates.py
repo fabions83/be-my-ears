@@ -1,4 +1,4 @@
-"""Candidatos da M1b: transcritores, sozinhos ou depois de uma separação (SPEC §6, ADR-0011).
+"""Candidatos da M1b: transcritores, sozinhos ou depois de uma separação (SPEC §6, ADR-0012).
 
 Cada combinação vira um `Transcriber` registrado na CLI do eval. As bibliotecas e os pesos só são
 carregados quando a fábrica é chamada, para que `bme-eval --help` e o CI não precisem deles.
