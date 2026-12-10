@@ -13,15 +13,17 @@ import shutil
 from pathlib import Path
 
 import numpy as np
+import pretty_midi
 import pytest
 import soundfile
 from eval_helpers import BASS, DRUMS, GUITAR, KEYS, VOICE, synthetic_song
 
 from be_my_ears.eval.dataset import RenderedExcerpt, Scenario, build_excerpt
+from be_my_ears.eval.excerpt import build_excerpt_midis, write_and_reload
 from be_my_ears.eval.gm import Timbre
 from be_my_ears.eval.manifest import ExcerptSpec
 from be_my_ears.eval.oracle import OracleTranscriber
-from be_my_ears.eval.render import SAMPLE_RATE
+from be_my_ears.eval.render import SAMPLE_RATE, render_full
 from be_my_ears.eval.runner import evaluate
 
 DURATION = 4.0
@@ -98,6 +100,26 @@ def test_oracle_scores_one_in_both_scenarios(soundfont: Path, tmp_path: Path) ->
         assert a.shape == b.shape == (int(DURATION * SAMPLE_RATE), 2)
         assert np.max(np.abs(a)) > 0.01
         assert not np.allclose(a, b)  # o cenário B tem a banda
+
+
+def test_render_covers_the_whole_window_when_keys_stop_early(
+    soundfont: Path, tmp_path: Path
+) -> None:
+    song = synthetic_song(1)
+    # O teclado para em 0,2 s de um trecho de 6 s. Sem o evento final, o FluidSynth pararia
+    # ~3 s depois da última nota, e o resto do trecho viraria silêncio de preenchimento.
+    song.instruments[KEYS].notes = [pretty_midi.Note(110, 60, 1.0, 1.2)]
+    keys, _ = build_excerpt_midis(
+        song,
+        keyboard_track=KEYS,
+        voice_track=VOICE,
+        band_tracks=(DRUMS, BASS, GUITAR),
+        start=1.0,
+        duration=6.0,
+    )
+    write_and_reload(keys, tmp_path / "keys.mid")
+    audio = render_full(tmp_path / "keys.mid", soundfont)
+    assert audio.shape[0] >= 6.0 * SAMPLE_RATE
 
 
 def test_rendering_is_deterministic(soundfont: Path, tmp_path: Path) -> None:

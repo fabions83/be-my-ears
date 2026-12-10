@@ -4,7 +4,13 @@ import pretty_midi
 import pytest
 from eval_helpers import BASS, DRUMS, GUITAR, KEYS, VOICE, synthetic_song
 
-from be_my_ears.eval.excerpt import END_GUARD, build_excerpt_midis, notes_of, write_and_reload
+from be_my_ears.eval.excerpt import (
+    END_GUARD,
+    END_MARKER,
+    build_excerpt_midis,
+    notes_of,
+    write_and_reload,
+)
 from be_my_ears.eval.gm import VOICE_SUBSTITUTE_PROGRAM
 
 START, DURATION = 2.0, 4.0
@@ -189,3 +195,78 @@ def test_invalid_tracks(keyboard: int, voice: int, band: tuple[int, ...]) -> Non
             start=START,
             duration=DURATION,
         )
+
+
+def test_keyboard_keeps_only_allowed_controllers() -> None:
+    song = synthetic_song(1)
+    song.instruments[KEYS].control_changes = [
+        pretty_midi.ControlChange(number, 64, 0.1)
+        for number in (1, 5, 7, 10, 11, 64, 65, 66, 67, 84, 91, 93, 123, 126, 127)
+    ]
+    song.instruments[KEYS].control_changes += [
+        pretty_midi.ControlChange(65, 127, START + 0.5),  # portamento ligado dentro do trecho
+        pretty_midi.ControlChange(126, 1, START + 0.5),  # modo mono dentro do trecho
+        pretty_midi.ControlChange(11, 90, START + 0.5),
+    ]
+    ccs = {c.number for c in cut_keys(song).instruments[0].control_changes}
+    assert ccs == {7, 10, 11, 64, 66, 67, 91, 93}
+
+
+def test_band_keeps_portamento_and_modulation() -> None:
+    song = synthetic_song(1)
+    song.instruments[BASS].control_changes = [
+        pretty_midi.ControlChange(65, 127, 0.1),
+        pretty_midi.ControlChange(1, 30, START + 0.5),
+    ]
+    ccs = {(c.number, c.value) for c in cut_band_track(song).control_changes}
+    assert ccs == {(65, 127), (1, 30)}
+
+
+def test_data_increment_before_window_is_replayed(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    song.instruments[BASS].control_changes = [
+        pretty_midi.ControlChange(101, 0, 0.1),
+        pretty_midi.ControlChange(100, 0, 0.1),
+        pretty_midi.ControlChange(6, 2, 0.1),
+        pretty_midi.ControlChange(96, 0, 0.2),  # faixa de bend: 2 → 3
+        pretty_midi.ControlChange(96, 0, 0.3),  # → 4
+        pretty_midi.ControlChange(97, 0, 0.4),  # → 3
+    ]
+    ccs = ccs_after_write(cut_band_track(song), tmp_path)
+    assert ccs == [(101, 0), (100, 0), (6, 2), (96, 0), (96, 0), (97, 0), (101, 0), (100, 0)]
+
+
+def test_new_data_entry_msb_drops_older_history(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    song.instruments[BASS].control_changes = [
+        pretty_midi.ControlChange(101, 0, 0.1),
+        pretty_midi.ControlChange(100, 0, 0.1),
+        pretty_midi.ControlChange(6, 2, 0.1),
+        pretty_midi.ControlChange(38, 10, 0.2),
+        pretty_midi.ControlChange(96, 0, 0.3),
+        pretty_midi.ControlChange(38, 20, 0.4),
+        pretty_midi.ControlChange(38, 30, 0.5),
+        pretty_midi.ControlChange(6, 12, 0.6),
+    ]
+    ccs = ccs_after_write(cut_band_track(song), tmp_path)
+    # O MSB antigo sai; os incrementos ficam; LSBs seguidos viram o último.
+    assert ccs == [(101, 0), (100, 0), (38, 10), (96, 0), (38, 30), (6, 12), (101, 0), (100, 0)]
+
+
+def test_every_excerpt_midi_ends_at_the_window_end(tmp_path: Path) -> None:
+    song = synthetic_song(1)
+    # O teclado para cedo: sem o evento final, o MIDI acabaria em ~1 s.
+    song.instruments[KEYS].notes = [pretty_midi.Note(100, 60, START, START + 0.5)]
+    keys, band = build_excerpt_midis(
+        song,
+        keyboard_track=KEYS,
+        voice_track=VOICE,
+        band_tracks=(DRUMS, BASS, GUITAR),
+        start=START,
+        duration=DURATION,
+    )
+    for name, midi in (("keys", keys), ("band", band)):
+        reloaded = write_and_reload(midi, tmp_path / f"{name}.mid")
+        assert reloaded.get_end_time() == pytest.approx(DURATION, abs=0.001)
+        assert [t.text for t in reloaded.text_events] == [END_MARKER]
+    assert len(notes_of(keys)) == 1
