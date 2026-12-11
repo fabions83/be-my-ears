@@ -23,7 +23,9 @@ Pitch 0.4.0 declara `resampy<0.4.3`, mas só chama o `resampy` na sonificação 
 ## Decisão
 
 O `pyproject.toml` força o `resampy` 0.4.3 com `override-dependencies` do uv, por cima do
-limite declarado pelo Basic Pitch. O `setuptools` sai do extra `models`: o projeto não depende
+limite declarado pelo Basic Pitch. O `uv add` não grava overrides, então a linha foi editada
+à mão no `pyproject.toml` e o `uv.lock` foi gerado de novo com `uv lock` (exceção ao "só via
+`uv add`" do `CLAUDE.md`). O `setuptools` sai do extra `models`: o projeto não depende
 mais dele diretamente (ele continua no `uv.lock` como dependência do PyTorch, sem teto). Um
 teste do CI (`tests/test_dependencies.py`) falha se o `uv.lock` voltar a ter `resampy` < 0.4.3
 ou se o Basic Pitch sair do 0.4.0, a versão em que o uso do `resampy` foi conferido.
