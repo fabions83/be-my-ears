@@ -25,7 +25,8 @@ Pitch 0.4.0 declara `resampy<0.4.3`, mas só chama o `resampy` na sonificação 
 O `pyproject.toml` força o `resampy` 0.4.3 com `override-dependencies` do uv, por cima do
 limite declarado pelo Basic Pitch. O `setuptools` sai do extra `models`: o projeto não depende
 mais dele diretamente (ele continua no `uv.lock` como dependência do PyTorch, sem teto). Um
-teste do CI (`tests/test_dependencies.py`) falha se o `uv.lock` voltar a ter `resampy` < 0.4.3.
+teste do CI (`tests/test_dependencies.py`) falha se o `uv.lock` voltar a ter `resampy` < 0.4.3
+ou se o Basic Pitch sair do 0.4.0, a versão em que o uso do `resampy` foi conferido.
 
 ## Alternativas consideradas
 
@@ -39,9 +40,10 @@ teste do CI (`tests/test_dependencies.py`) falha se o `uv.lock` voltar a ter `re
 
 - O `setuptools` segue as correções de segurança normalmente, e o Dependabot não precisa de
   exceção.
-- O override vale contra o que o Basic Pitch declara. Se uma versão nova do Basic Pitch mudar
-  o uso do `resampy` ou aceitar o 0.4.3, o override deve ser revisto (ou removido).
-- O `resampy` não entra no transcritor, então o F1 e o baseline da ADR-0012 não mudam; o eval
-  do candidato padrão confere isso no PR da BME-33.
-- `tests/test_models_local.py` ganhou um teste que reamostra com o `resampy` instalado, para
-  pegar localmente uma volta do `pkg_resources`.
+- O override vale contra o que o Basic Pitch declara. Uma versão nova do Basic Pitch faz o
+  teste do CI falhar, e quem a trouxer revisa o override (ou o remove, se ela aceitar o 0.4.3).
+- O `resampy` não entra no transcritor, e o F1 não mudou: o eval de `htdemucs` "other" + Basic
+  Pitch deu os mesmos números da ADR-0012 nos cenários A (0,565) e B (0,358), no total e em
+  cada timbre.
+- `tests/test_models_local.py` ganhou um teste que importa o `basic_pitch.inference` e
+  reamostra com o `resampy` instalado, para pegar localmente uma volta do `pkg_resources`.

@@ -101,8 +101,9 @@ def test_demucs_writes_a_deterministic_stem(tmp_path: Path) -> None:
     assert np.array_equal(first, second)
 
 
-@needs("resampy")
-def test_resampy_loads_its_filters_without_pkg_resources() -> None:
+@needs("basic_pitch", "resampy")
+def test_basic_pitch_and_resampy_load_without_pkg_resources() -> None:
+    import basic_pitch.inference  # noqa: F401  # o import quebrava sem o pkg_resources (BME-33)
     import resampy
 
     # O filtro padrão vem de um arquivo do pacote: é aí que o resampy < 0.4.3 usava o
