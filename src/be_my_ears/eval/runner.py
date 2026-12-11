@@ -26,7 +26,8 @@ class ExcerptResult:
 
 @dataclass(frozen=True)
 class Report:
-    transcriber: str
+    transcriber: str  # o nome passado na CLI (`--transcriber`), ex.: `basic-pitch`
+    model: str  # o `name` do transcritor, com a versão do modelo, ex.: `basic-pitch-0.4.0`
     results: tuple[ExcerptResult, ...]
     context: dict[str, str]
 
@@ -49,17 +50,20 @@ class Report:
             for r in self.results
             if r.scenario == scenario and (timbre is None or r.timbre == timbre)
         ]
+        if not times:
+            raise ValueError("nenhum trecho para agregar")
         return sum(times) / len(times)
 
-    def timbres(self) -> list[Timbre]:
-        present = {r.timbre for r in self.results}
+    def timbres(self, scenario: Scenario | None = None) -> list[Timbre]:
+        """Timbres com algum trecho (no cenário pedido, ou em qualquer um)."""
+        present = {r.timbre for r in self.results if scenario is None or r.scenario == scenario}
         return [t for t in Timbre if t in present]
 
     def to_json(self) -> str:
         summary = {
             s.value: {
                 "all": self._summary_dict(s, None),
-                **{t.value: self._summary_dict(s, t) for t in self.timbres()},
+                **{t.value: self._summary_dict(s, t) for t in self.timbres(s)},
             }
             for s in self.scenarios()
         }
@@ -77,6 +81,7 @@ class Report:
         ]
         data = {
             "transcriber": self.transcriber,
+            "model": self.model,
             "context": self.context,
             "summary": summary,
             "excerpts": excerpts,
@@ -92,14 +97,14 @@ class Report:
     def to_markdown(self) -> str:
         excerpts = len({r.id for r in self.results})
         lines = [
-            f"Transcritor: `{self.transcriber}` — {excerpts} trechos",
+            f"Transcritor: `{self.transcriber}` (`{self.model}`) — {excerpts} trechos",
             "",
             "| Cenário | Timbre | Trechos | Precisão | Revocação | F1 | Tempo médio (s) |",
             "|---|---|---|---|---|---|---|",
         ]
         for scenario in self.scenarios():
             rows: list[tuple[str, Timbre | None]] = [("todos", None)]
-            rows += [(t.value, t) for t in self.timbres()]
+            rows += [(t.value, t) for t in self.timbres(scenario)]
             for label, timbre in rows:
                 n = sum(
                     1
@@ -136,14 +141,25 @@ def evaluate(
     *,
     scenarios: Sequence[Scenario] = tuple(Scenario),
     context: dict[str, str] | None = None,
+    name: str | None = None,
+    warmup: bool = True,
 ) -> Report:
-    """Roda `transcriber` em cada trecho, nos cenários pedidos (padrão: todos, na ordem do enum)."""
+    """Roda `transcriber` em cada trecho, nos cenários pedidos (padrão: todos, na ordem do enum).
+
+    `name` é o nome do transcritor no relatório (na CLI, o de `--transcriber`; padrão: o `name`
+    do transcritor). Com `warmup`, uma transcrição do primeiro trecho roda antes, sem medir e
+    sem entrar no relatório: o primeiro trecho não paga o aquecimento do runtime (onnxruntime,
+    PyTorch) no tempo.
+    """
     if not excerpts:
         raise ValueError("nenhum trecho para avaliar")
     if not scenarios:
         raise ValueError("nenhum cenário para avaliar")
+    ordered = [s for s in Scenario if s in scenarios]
+    if warmup:
+        transcriber.transcribe(excerpts[0].audio[ordered[0]])
     results: list[ExcerptResult] = []
-    for scenario in [s for s in Scenario if s in scenarios]:
+    for scenario in ordered:
         for excerpt in excerpts:
             started = time.perf_counter()
             estimate = transcriber.transcribe(excerpt.audio[scenario])
@@ -159,4 +175,4 @@ def evaluate(
                     seconds=seconds,
                 )
             )
-    return Report(transcriber.name, tuple(results), dict(context or {}))
+    return Report(name or transcriber.name, transcriber.name, tuple(results), dict(context or {}))

@@ -1,6 +1,6 @@
 # be-my-ears — Especificação do Produto
 
-> Status: **v1.2 — aprovada** (2026-12-09).
+> Status: **v1.3 — aprovada** (2026-12-10).
 > Este documento é o contrato que os agentes recebem. Se algo não está aqui, não é requisito.
 
 ## 1. Problema
@@ -108,5 +108,5 @@ Alternativas como Basic Pitch (agnóstico a instrumento) devem ser comparadas no
 
 ## 8. Questões em aberto
 - Gabarito nota a nota (partitura/cifra/MIDI) das músicas de referência, se for preciso além dos vídeos.
-- Qual stem usar quando o teclado está no "other" (ou separar em cascata).
+- Qual stem usar quando o teclado está no 'other': o M2 usa o 'other' do `htdemucs` (ADR-0012); fica em aberto separar em cascata ou combinar stems (M5).
 - Como tratar pads sustentados longos na partitura (legibilidade vs. fidelidade).

@@ -1,8 +1,12 @@
+import errno
 import hashlib
 import http.client
 import io
 import lzma
+import os
 import tarfile
+import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -15,6 +19,11 @@ from be_my_ears.eval import fetch
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def files(directory: Path) -> list[str]:
+    """Arquivos do diretório, sem as travas (que ficam para as próximas rodadas)."""
+    return sorted(p.name for p in directory.iterdir() if not p.name.endswith(dl.LOCK_SUFFIX))
 
 
 def make_tar(members: dict[str, bytes], compression: str = "gz") -> bytes:
@@ -100,7 +109,7 @@ def test_download_falls_back_on_truncated_response(
     dest = tmp_path / "f"
     dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
+    assert files(tmp_path) == ["f"]
 
 
 def test_download_fails_when_no_mirror_matches(
@@ -110,7 +119,7 @@ def test_download_fails_when_no_mirror_matches(
     remote = RemoteFile(("https://mirror/f",), sha(b"y"), 1, "MIT")
     with pytest.raises(dl.FetchError):
         dl.download(remote, tmp_path / "f", log=False)
-    assert list(tmp_path.iterdir()) == []
+    assert files(tmp_path) == []
 
 
 def test_download_stops_when_response_is_larger_than_expected(
@@ -134,7 +143,7 @@ def test_download_stops_when_response_is_larger_than_expected(
     dest = tmp_path / "f"
     dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
+    assert files(tmp_path) == ["f"]
     # O espelho grande parou no primeiro bloco, sem baixar o resto.
     assert reads[0] == dl.CHUNK and reads[1] == len(payload)
 
@@ -146,13 +155,102 @@ def test_download_reports_oversized_response(
     remote = RemoteFile(("https://mirror/f",), sha(b"xy"), 2, "MIT")
     with pytest.raises(dl.FetchError, match="maior que"):
         dl.download(remote, tmp_path / "f", log=False)
-    assert list(tmp_path.iterdir()) == []
+    assert files(tmp_path) == []
 
 
 def test_download_rejects_other_schemes(tmp_path: Path) -> None:
     remote = RemoteFile(("file:///etc/passwd",), sha(b"y"), 1, "MIT")
     with pytest.raises(dl.FetchError, match="esquema"):
         dl.download(remote, tmp_path / "f", log=False)
+
+
+def test_download_waits_for_another_run_and_reuses_its_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Duas rodadas no mesmo cache: a segunda espera a trava e não baixa de novo."""
+    payload = b"pesos"
+    calls: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        calls.append(request.full_url)
+        return FakeResponse(payload)
+
+    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
+    remote = RemoteFile(("https://mirror/f",), sha(payload), len(payload), "MIT")
+    dest = tmp_path / "f"
+    done: list[Path] = []
+    with dl.file_lock(dest, log=False):  # a "outra rodada", baixando
+        waiting = threading.Thread(target=lambda: done.append(dl.download(remote, dest)))
+        waiting.start()
+        deadline = time.monotonic() + 5
+        while "esperando" not in capsys.readouterr().out:
+            assert time.monotonic() < deadline, "a segunda rodada não esperou a trava"
+            time.sleep(0.01)
+        assert not done
+        dest.write_bytes(payload)  # a outra rodada termina o download
+    waiting.join(timeout=5)
+    assert done == [dest]
+    assert calls == []
+    assert files(tmp_path) == ["f"]
+
+
+def test_file_lock_is_released_after_an_error(tmp_path: Path) -> None:
+    target = tmp_path / "x"
+    with pytest.raises(RuntimeError), dl.file_lock(target, log=False):
+        raise RuntimeError("falhou")
+    with dl.file_lock(target, log=False):  # não fica presa
+        pass
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root grava em pasta só de leitura")
+def test_file_lock_skips_a_read_only_cache(tmp_path: Path) -> None:
+    """Num cache completo mas só de leitura, a rodada segue sem a trava em vez de falhar."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.chmod(0o500)
+    try:
+        with dl.file_lock(cache / "rendered", log=False):
+            pass
+        assert list(cache.iterdir()) == []
+    finally:
+        cache.chmod(0o700)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root grava em arquivo só de leitura")
+def test_file_lock_fails_when_the_lock_cannot_be_created_in_a_writable_cache(
+    tmp_path: Path,
+) -> None:
+    """Trava de outro usuário numa pasta gravável: erro claro, não proteção desligada."""
+    lock = tmp_path / ("f" + dl.LOCK_SUFFIX)
+    lock.touch()
+    lock.chmod(0o400)
+    try:
+        with pytest.raises(dl.CacheLockError, match="trava"), dl.file_lock(tmp_path / "f"):
+            pass
+    finally:
+        lock.chmod(0o600)
+
+
+def test_file_lock_runs_without_lock_when_flock_is_unsupported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_flock(fd: object, operation: int) -> None:
+        raise OSError(errno.ENOLCK, "sem suporte a trava")
+
+    monkeypatch.setattr(dl.fcntl, "flock", no_flock)
+    ran: list[bool] = []
+    with dl.file_lock(tmp_path / "f", log=False):
+        ran.append(True)
+    assert ran == [True]
+
+
+def test_download_reports_a_folder_it_cannot_create(tmp_path: Path) -> None:
+    blocker = tmp_path / "arquivo"
+    blocker.write_bytes(b"")
+    remote = RemoteFile(("https://mirror/f",), sha(b"y"), 1, "MIT")
+    with pytest.raises(OSError) as info:
+        dl.download(remote, blocker / "sub" / "f", log=False)
+    assert not isinstance(info.value, dl.FetchError)
 
 
 def ar_archive(members: dict[str, bytes]) -> bytes:

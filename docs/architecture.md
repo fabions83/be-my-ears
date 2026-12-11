@@ -1,11 +1,13 @@
 # Arquitetura
 
-> Status: **proposta** (M0). Descreve o pipeline previsto na [SPEC §6](SPEC.md#6-pipeline-previsto-sujeito-a-adrs).
-> As escolhas de ferramenta e modelo de cada etapa ainda dependem do eval (M1) e são registradas
-> em [ADRs](adr/). Os nomes abaixo são a divisão sugerida do pacote. Já existem: `eval` (M1a),
-> `separation` (Demucs) e `transcription` (Basic Pitch e ByteDance) com os candidatos da M1b,
-> os pesos fixados em `be_my_ears.models` e a lista de notas em `be_my_ears.notes`. A escolha
-> para o M2 está na [ADR-0012](adr/0012-separacao-e-transcricao-para-o-m2.md).
+> Status: **M1 concluído; M2 a seguir.** Descreve o pipeline previsto na
+> [SPEC §6](SPEC.md#6-pipeline-previsto-sujeito-a-adrs). As escolhas de ferramenta e modelo de
+> cada etapa são registradas em [ADRs](adr/). Já existem: `eval` (M1a), `separation` (Demucs) e
+> `transcription` (Basic Pitch e ByteDance) com os candidatos da M1b, os pesos fixados em
+> `be_my_ears.models`, o download verificado em `be_my_ears.download` e a lista de notas em
+> `be_my_ears.notes`. A separação e a transcrição do M2 estão na
+> [ADR-0012](adr/0012-separacao-e-transcricao-para-o-m2.md); os módulos ainda sem código
+> (`ingest`, `analysis`, `notation`, `web`) seguem a divisão sugerida abaixo.
 
 ## Visão geral
 
@@ -45,7 +47,9 @@ isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
   áudio para serviços externos (SPEC §4). Exceção: o `eval` baixa os dados de teste fixados no
   manifesto (MIDIs e soundfont), conferidos por SHA-256 ([ADR-0002](adr/0002-dados-do-eval-sintetico.md)),
   e `be_my_ears.models` baixa uma vez os pesos fixados dos modelos, também conferidos por
-  SHA-256 ([ADR-0012](adr/0012-separacao-e-transcricao-para-o-m2.md)).
+  SHA-256 ([ADR-0012](adr/0012-separacao-e-transcricao-para-o-m2.md)). Os dois baixam só
+  por `be_my_ears.download`, que confere o hash antes de pôr o arquivo no lugar e trava o
+  destino para que duas rodadas no mesmo cache não baixem ao mesmo tempo.
 - **`web` não processa áudio pesado.** Ela consome os artefatos prontos; a desaceleração é feita
   no player.
 - **`eval` usa as mesmas funções do pipeline** que o usuário roda, para que o F1 meça o que vai
@@ -61,6 +65,9 @@ isoladamente, e trocar a implementação de uma etapa sem mexer nas outras.
   Ignorado pelo git.
 - `data/cache/models/`: pesos dos modelos (Demucs, ByteDance), baixados por
   `be_my_ears.models`. Ignorado pelo git.
+- O cache (`data/cache/`) pode ser compartilhado entre rodadas do eval (ex.: dois agentes no
+  mesmo checkout): downloads e geração dos trechos seguram travas de arquivo (`*.bme-lock`), e
+  a segunda rodada espera a primeira.
 - Diretórios de trabalho também ficam fora do git (veja `.gitignore`).
 
 ## Riscos conhecidos
