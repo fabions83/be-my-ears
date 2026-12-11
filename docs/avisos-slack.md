@@ -30,7 +30,7 @@ EOF
   base e a branch, cita o `BME-n` do nome da branch).
 - Fora dos momentos da definição de cada agente, não avise.
 - O `implementer` e o `code-reviewer` avisam quando algo dá errado: CI vermelho, bloqueio
-  inesperado, mudança desconhecida no worktree.
+  inesperado, mudança desconhecida na pasta de trabalho.
 - O `eval-runner` não avisa no Slack: se o eval falhar, ele mostra o erro na resposta, e quem
   o chamou repassa (o `implementer`, com o aviso "deu errado"; a sessão principal, ao humano).
 - O `code-reviewer` roda o script na versão de `origin/main` (com `python3 -I`), não a cópia
