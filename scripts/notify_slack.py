@@ -5,7 +5,7 @@ Uso (a mensagem vai pelo stdin, num heredoc com o delimitador entre aspas, para 
 `$(...)` num título de issue nunca sejam interpretados pelo shell):
 
     python3 scripts/notify_slack.py <<'EOF'
-    Peguei a BME-7: título. Branch `agent/bme-7-...`
+    Peguei a BME-7: título. Branch `bme-7-...`
     EOF
 
 A URL do webhook do app é um segredo: fica no Keychain da máquina local (serviço

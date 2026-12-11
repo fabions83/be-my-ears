@@ -1,7 +1,8 @@
 # ADR-0010: Pendências dos avisos e da retomada dos agentes
 
 - **Status:** aceita (premissa da decisão 5, a definição vinda do checkout da sessão
-  principal, mudada pela ADR-0014)
+  principal, mudada pela ADR-0014; aviso do `code-reviewer` em dois comandos, quando a trava
+  recusa o comando único, pela ADR-0017)
 - **Data:** 2026-12-09
 - **Issue:** BME-16, BME-20
 

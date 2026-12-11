@@ -25,7 +25,9 @@ raciocínio de quem implementou.
    ADR-0004). Quando precisa de uma resposta, encerra
    e devolve a pergunta à sessão principal, com a branch, a pasta do worktree, o SHA do último
    commit e a rodada de revisão; ao ser retomado, continua na mesma branch (e no mesmo
-   worktree, se ela já estiver num) e na mesma rodada.
+   worktree, se ela já estiver num) e na mesma rodada. (Desde a ADR-0014, o `implementer`
+   trabalha na pasta do workspace do Orca: a pasta saiu dos dados de retomada, e não há mais
+   worktree próprio.)
 2. Além dos dois skills, a revisão do agente **`code-reviewer` é obrigatória** antes de todo
    PR. Ele recebe só a base e a branch pelo nome, nunca o raciocínio de quem implementou, e lê
    o código como está na branch.

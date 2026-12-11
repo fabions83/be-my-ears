@@ -1,7 +1,7 @@
 # ADR-0011: Hook de parada do `implementer` e retomada sem perguntar
 
 - **Status:** aceita (linha de parada, contador e retomada sem perguntar ajustados pela
-  ADR-0015)
+  ADR-0015; origem do hook mudada pela ADR-0014)
 - **Data:** 2026-12-09
 - **Issue:** BME-21
 
@@ -85,4 +85,5 @@ e as revisões vêm antes do push.
   `last_assistant_message`, `stop_hook_active`). Se uma versão futura mudar esses campos, o
   hook deixa de bloquear (falha aberta) e a opção C continua valendo.
 - Como as definições, o hook vale a partir do checkout da sessão principal (ADR-0006): a
-  sessão precisa estar com esta mudança carregada.
+  sessão precisa estar com esta mudança carregada. (Desde a ADR-0014, esse checkout é a pasta
+  do workspace do Orca: o hook vem da própria branch em trabalho.)

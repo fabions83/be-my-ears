@@ -1,6 +1,7 @@
 # ADR-0014: `implementer` na pasta do workspace do Orca, sem `isolation`
 
-- **Status:** aceita
+- **Status:** aceita (regra do nome da branch, checagens antes de delegar e de retomar, e
+  descrição do hook completadas pela ADR-0017)
 - **Data:** 2026-12-10
 - **Issue:** BME-29
 
@@ -56,7 +57,11 @@ desconhecida) continua.
 Não precisa mudar. O `record`, o `gate` e o `stop` usam o `cwd` do evento e guardam o
 estado em `<git-common-dir>/be-my-ears/`, por SHA (revisões) e por `agent_id` e SHA
 (paradas). Com o agente na pasta da sessão, o `cwd` de todos os eventos é a mesma pasta, e o
-`HEAD` que o hook lê é o do agente. Dois workspaces do mesmo repositório dividem o
+`HEAD` que o hook lê é o do agente. Além disso, o `record` só grava a revisão de um skill
+rodado sem alvo ou com o nome da branch atual como alvo (e, nesse caso, só se
+`origin/<branch>` não existe ou está no `HEAD`, e se não há uma tag de mesmo nome em outro
+commit); e o `gate` confere, além de `origin/<branch>`, o destino de push da branch
+(`@{push}`), salvo quando ele é a `main`. Dois workspaces do mesmo repositório dividem o
 `git-common-dir`, mas não se misturam: o estado é separado por commit e por agente.
 
 O hook é carregado de `$CLAUDE_PROJECT_DIR`, a pasta do workspace. Com isso, ele e as
