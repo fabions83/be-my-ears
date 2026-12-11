@@ -3,8 +3,8 @@
 A sessão principal é a que conversa com o humano. Leia este arquivo **antes de delegar uma
 issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue até o PR é do
 `implementer` e está em `.claude/agents/implementer.md`; os avisos no Slack, em
-`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0011 e
-ADR-0014.
+`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0011,
+ADR-0014 e ADR-0015.
 
 ## Delegar
 
@@ -66,10 +66,19 @@ Nos dois casos, o agente trabalha na mesma pasta, a do workspace.
 O `implementer` costumava encerrar logo depois de uma revisão (em geral o `/security-review`),
 devolvendo só o relatório dela, sem PR e sem pergunta. O hook `SubagentStop` do
 `review_gate.py` pede que ele continue (até três vezes por commit) quando a mensagem final
-não tem uma linha começando com `PR: <link>` ou `Dados de retomada:` (ADR-0011). Se ainda
-assim ele encerrar desse jeito, a sessão principal o retoma com `SendMessage`, **sem
-perguntar ao humano**: diz que siga do passo em que estava, até o PR aberto, e informa a
-branch e o SHA que ele deixou. Não é parada com pergunta: nada vai para o humano.
+não tem uma linha começando com `PR: <link>` ou `Dados de retomada:` (ADR-0011). A conta
+zera quando ele para de propósito, com uma dessas linhas: a retomada com `SendMessage` no
+mesmo commit começa do zero (ADR-0015).
+
+Se ainda assim ele encerrar sem essas linhas, a sessão principal lê a mensagem final:
+
+- **Sem pergunta ao humano** (ex.: só o relatório de uma revisão): ela o retoma com
+  `SendMessage`, **sem perguntar ao humano**. Diz que siga do passo em que estava, até o PR
+  aberto, e informa a branch e o SHA, que tira da própria pasta do workspace, onde ele
+  trabalha (`git branch --show-current` e `git rev-parse HEAD`). Nada vai para o humano.
+- **Com pergunta ao humano**, mesmo sem a linha `Dados de retomada:`: é uma parada com
+  pergunta. Ela repassa a pergunta ao humano e retoma o agente com a resposta, como em
+  "Retomar". Na dúvida, trate como pergunta.
 
 ## Pedidos que não exigem decisão do humano
 

@@ -17,10 +17,11 @@ Subcomandos (ligados em .claude/settings.json):
           `<git-common-dir>/be-my-ears/reviews/<sha>/<revisão>`.
   gate    PreToolUse (Bash): bloqueia (exit 2) a criação de PR que não cumpre a regra.
   stop    SubagentStop (matcher `implementer`): quando o `implementer` vai encerrar sem uma
-          linha `PR: <link>` nem `Dados de retomada` na última mensagem, pede que ele
-          continue (ADR-0011). Um contador por agente e por commit, em
+          linha `PR: <link>` nem `Dados de retomada:` na última mensagem, pede que ele
+          continue (ADR-0011 e ADR-0015). Um contador por agente e por commit, em
           `<git-common-dir>/be-my-ears/stops/<agent_id>/<sha>`, limita a STOP_MAX_BLOCKS
-          pedidos no mesmo HEAD: depois disso a parada passa, e não há loop.
+          pedidos no mesmo HEAD: depois disso a parada passa, e não há loop. A parada com
+          uma dessas linhas zera o contador.
   status  Uso manual: mostra o que falta para o HEAD atual.
 
 Como o gate decide
@@ -89,25 +90,33 @@ API_WRITE_RE = re.compile(
     r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input|(?:-X|--method)[\s=]*POST)", re.IGNORECASE
 )
 
-# Parada do `implementer` (subcomando stop, ADR-0011): a última mensagem precisa ter uma
-# linha que *comece* com `PR: <link do PR>` ou com `Dados de retomada`. Só no início da linha
-# (depois de marcas de Markdown): um relatório de revisão que cite essas palavras no meio do
-# texto, ou um link de outro PR, não conta como parada de propósito.
+# Parada do `implementer` (subcomando stop, ADR-0011 e ADR-0015): a última mensagem precisa
+# ter uma linha que *comece* com `PR: <link do PR>` ou com `Dados de retomada:`. Só no início
+# da linha, depois de marcas de Markdown: um relatório de revisão que cite essas palavras no
+# meio do texto, ou um link de outro PR, não conta como parada de propósito. A linha não pode
+# começar com espaço, nem com `-` colado no texto: assim uma linha de diff citada num relatório
+# (contexto ` ...` ou removida `-...`) também não conta.
+# Formas aceitas da linha do PR: `PR:`, `PR aberto:`, `PR #12:` e `Link do PR:`.
 STOP_AGENT = "implementer"
 STOP_MARKER_RE = re.compile(
-    r"^[\s>*#_`\-\d.)]*"  # recuo, citação, título, ênfase, crase, lista (inclusive numerada)
-    r"(?:dados de retomada\b"
-    r"|pr[*_`]*:[*_`]*\s*(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    r"^(?:>[ \t]?)*"  # citação
+    r"(?:\#{1,6}[ \t]+|(?:[-*+]|\d{1,3}[.)])[ \t]+)?"  # título ou item de lista
+    r"[*_`]*"  # ênfase, crase
+    r"(?:dados[ \t]+de[ \t]+retomada[*_`]*[ \t]*:"
+    r"|(?:link[ \t]+do[ \t]+)?pr(?:[ \t]+aberto|[ \t]+\#\d+)?[*_`]*:[*_`]*[ \t]*"
+    r"(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
 # Quantas vezes, no máximo, o hook pede que o mesmo agente continue no mesmo HEAD. Uma só não
 # basta: o agente pode parar depois do /security-review e de novo depois do /code-review. A
-# conta recomeça a cada commit novo (ex.: rodada de correção).
+# conta recomeça a cada commit novo (ex.: rodada de correção) e a cada parada de propósito
+# (com a linha `PR:` ou `Dados de retomada:`), que encerra o turno; a retomada com
+# `SendMessage` depois dela começa com a conta zerada (ADR-0015).
 STOP_MAX_BLOCKS = 3
-AGENT_ID_RE = re.compile(r"^[\w-]{1,128}$")
+AGENT_ID_RE = re.compile(r"[\w-]{1,128}", re.ASCII)  # sempre com fullmatch
 STOP_REASON = (
     "Hook de parada do implementer (.claude/hooks/review_gate.py, ADR-0011): você ia encerrar "
-    "sem uma linha começando com `PR: <link>` nem com `Dados de retomada`. Se acabou de rodar "
+    "sem uma linha começando com `PR: <link>` nem com `Dados de retomada:`. Se acabou de rodar "
     "uma revisão (ex.: /security-review), o relatório dela não encerra a sua tarefa: siga "
     'para o próximo passo de "Antes do PR" em .claude/agents/implementer.md (próxima revisão, '
     "correções, push, PR, Slack e Linear). Se o PR já está aberto, não abra outro: termine o "
@@ -386,9 +395,8 @@ def body_text(pr: PrCommand, cwd: Path) -> tuple[str, str | None]:
 
 def branch_problems(cwd: Path, sha: str) -> list[str]:
     """O branch publicado precisa estar no commit revisado."""
-    try:
-        branch = git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
-    except GitError:
+    branch = current_branch(cwd)
+    if branch is None:
         return ["HEAD destacado: crie o PR a partir de um branch."]
     for ref in (f"refs/remotes/origin/{branch}", "@{push}"):
         if ref == "@{push}" and abbrev(cwd, ref) in BASES:
@@ -452,18 +460,26 @@ def cmd_gate() -> int:
 # --- stop --------------------------------------------------------------------------------
 
 
+def stop_counter(data: dict[str, object]) -> Path | None:
+    """Arquivo que conta os pedidos deste agente no HEAD atual, ou None sem `agent_id` válido
+    ou fora de um repositório git."""
+    agent_id = field(data, "agent_id")
+    if not AGENT_ID_RE.fullmatch(agent_id):  # fullmatch: `$` aceitaria um `\n` no fim
+        return None
+    cwd = event_cwd(data)
+    try:
+        return state_dir(cwd) / "stops" / agent_id / git(cwd, "rev-parse", "HEAD")
+    except GitError:
+        return None
+
+
 def take_stop_block(data: dict[str, object]) -> bool:
     """Conta mais um pedido para este agente no HEAD atual; False se o limite já foi atingido.
 
     Sem `agent_id` válido ou fora de um repositório git, não há onde contar: vale o
     `stop_hook_active` (um pedido só, enquanto o agente não tiver continuado por um hook)."""
-    agent_id = field(data, "agent_id")
-    try:
-        if not AGENT_ID_RE.match(agent_id):
-            raise GitError("agent_id inválido")
-        cwd = event_cwd(data)
-        counter = state_dir(cwd) / "stops" / agent_id / git(cwd, "rev-parse", "HEAD")
-    except GitError:
+    counter = stop_counter(data)
+    if counter is None:
         return data.get("stop_hook_active") is False
     try:
         used = int(counter.read_text().strip() or 0)
@@ -486,6 +502,11 @@ def stop_block_reason(data: dict[str, object]) -> str | None:
     if not isinstance(message, str):
         return None  # campo ausente (outra versão do Claude Code): falha aberta, ADR-0011
     if STOP_MARKER_RE.search(message):
+        # Parada de propósito: o turno acaba aqui. Zera a conta para a retomada com
+        # `SendMessage` no mesmo commit começar do zero.
+        counter = stop_counter(data)
+        if counter is not None:
+            counter.unlink(missing_ok=True)
         return None
     return STOP_REASON if take_stop_block(data) else None
 
