@@ -19,12 +19,13 @@ PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
   Sem `--extra models`, o `uv run` monta num worktree novo um venv sem elas, e o eval falha
   com `MissingModelDependency`. O `oracle` não precisa do extra: rodá-lo com ele só instala o
   PyTorch à toa.
-- **Pesos.** Os candidatos com separação (Demucs) e os da ByteDance baixam na primeira vez
-  ~310 MB de pesos, conferidos por SHA-256; o `basic-pitch` sozinho não baixa nada (os pesos
-  vêm no pacote). Eles vão para `--models-dir`, cujo padrão é a pasta `models` ao lado do
-  `--data-dir`: com o `--data-dir` do passo 4, é o `data/cache/models` do checkout principal,
-  que fica para as próximas rodadas. Não passe `--models-dir` dentro do worktree temporário,
-  que é apagado no fim.
+- **Pesos.** Na primeira vez, cada modelo baixa os seus pesos, conferidos por SHA-256:
+  ~84 MB do `htdemucs` (o do candidato padrão), ~55 MB do `htdemucs_6s` e ~172 MB da
+  ByteDance, ~310 MB ao todo. O `basic-pitch` não baixa nada (os pesos vêm no pacote). Os
+  pesos vão para `--models-dir`, cujo padrão é a pasta `models` ao lado do `--data-dir`: com o
+  `--data-dir` do passo 4, é o `data/cache/models` do checkout principal, que fica para as
+  próximas rodadas. Não passe `--models-dir` dentro do worktree temporário, que é apagado no
+  fim.
 
 1. Use a base e a branch recebidas pelo nome (ex.: `origin/main...agent/bme-8-basic-pitch`).
    Sem branch no pedido, não rode: responda pedindo o nome. Não use o `HEAD` da pasta no lugar:
@@ -44,15 +45,16 @@ PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
    mesmo arquivo se atrapalham. Remova os worktrees temporários no fim
    (`git worktree remove <dir-temporário>`).
 5. Se a base ainda não tem o transcritor (ex.: candidato novo) ou o extra `models`, reporte só
-   a branch e diga isso. Sem o extra, o `uv run --extra models` sai com erro
-   (``Extra `models` is not defined ...``) antes de rodar o eval: esse erro na base não é falha
-   do eval, é base sem o candidato.
+   a branch e diga isso. Dois erros na base querem dizer isso, e não falha do eval: sem o
+   extra, o `uv run --extra models` sai com ``Extra `models` is not defined ...``; com o extra
+   mas sem o candidato, o `bme-eval` sai com `argument --transcriber: invalid choice`.
 6. Compare os campos `summary.A.all.f1` e `summary.B.all.f1` dos dois JSONs; confira que
-   `context.manifest_version` e `context.fluidsynth` são iguais nos dois lados (SPEC §4). O
-   `context` também traz as versões dos pacotes de modelos, uma chave por pacote
-   (`MODEL_PACKAGES` em `src/be_my_ears/eval/cli.py`, ex.: `context.torch`): se mudarem entre
-   os lados, diga isso junto do delta (ADR-0012). Pacote não instalado fica sem chave, então
-   chave ausente de um lado não é mudança de versão.
+   `context.manifest_version`, `context.fluidsynth` e `context.python` são iguais nos dois
+   lados (SPEC §4). O `context` também traz as versões dos pacotes de modelos, uma chave por
+   pacote (`MODEL_PACKAGES` em `src/be_my_ears/eval/cli.py`, ex.: `context.torch`): se mudarem
+   entre os lados, diga isso junto do delta (ADR-0012). Pacote não instalado (ou base anterior a
+   essas chaves) fica sem chave: chave ausente de um lado é versão desconhecida, e não igual;
+   diga isso também.
 
 ## Métrica
 
