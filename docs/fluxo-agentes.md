@@ -16,8 +16,9 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
    principal **delega ao agente `implementer`** e não implementa ela mesma: repassa a
    referência da issue e as restrições que o humano deu, sem plano próprio. No fim, relata ao
    humano o link do PR e o resumo das revisões.
-2. Se a sessão está na `main` (`git branch --show-current`), não delegue: peça ao humano que
-   abra um workspace do Orca para a issue e delegue de lá.
+2. Se a sessão está na `main` ou com `HEAD` destacado (`git branch --show-current` imprime
+   `main` ou nada), não delegue: peça ao humano que abra um workspace do Orca para a issue e
+   delegue de lá.
 3. Antes de delegar, confira as instruções (veja "Instruções em dia", abaixo).
 4. Chame o `implementer` **sem** `isolation`: ele trabalha na pasta da sessão, na branch do
    workspace, e as mudanças aparecem no painel de git do Orca.
@@ -40,7 +41,12 @@ git merge-base --is-ancestor origin/main HEAD
 ```
 
 Saída 0: segue. Qualquer outra: não mexe no workspace e avisa o humano antes de delegar (ele
-decide se atualiza a branch ou abre outro workspace).
+decide se atualiza a branch ou abre outro workspace). Se a atualização mudar `CLAUDE.md` ou
+`.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou a versão
+antiga; se mudar `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
+
+A checagem vale antes de delegar, não na retomada: atualizar a branch de um agente parado
+mudaria o `HEAD` que ele espera encontrar nos dados de retomada.
 
 ## Retomar
 

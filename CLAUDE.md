@@ -47,7 +47,8 @@ As regras do fluxo ficam em arquivos lidos na hora em que são usados:
 
 - **Sessão principal (a que conversa com o humano): pediram para implementar uma issue do
   time BME?** Não implemente: delegue ao agente `implementer`. **Antes de delegar, e antes de
-  retomar um agente**, leia `docs/fluxo-agentes.md` (workspace do Orca, instruções em dia, retomada).
+  retomar um agente**, leia `docs/fluxo-agentes.md` (workspace do Orca, instruções em dia,
+  retomada).
   Essa regra não vale para o `implementer`, que implementa a issue.
 - **Vai avisar no Slack ou ler uma resposta lá?** Antes, leia `docs/avisos-slack.md` (o
   `code-reviewer` lê a versão de `origin/main`, como manda a definição dele).

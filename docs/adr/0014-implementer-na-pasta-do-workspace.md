@@ -22,22 +22,27 @@ mínimo de regras novas.
 1. **Workspace por issue.** Cada issue roda num workspace do Orca aberto para ela. A sessão
    que delega roda nesse workspace e chama o `implementer` **sem** `isolation`; ele trabalha
    na pasta da sessão. O paralelismo vem de abrir mais de um workspace. O checkout principal,
-   na `main`, fica só para conversa e planejamento: nele, a sessão não delega e pede ao
-   humano que abra um workspace.
+   na `main`, fica só para conversa e planejamento: na `main` ou com `HEAD` destacado, a
+   sessão não delega e pede ao humano que abra um workspace, e o `implementer` para e
+   pergunta.
 2. **Instruções em dia.** As definições dos agentes, o `CLAUDE.md` e os hooks são lidos da
    pasta do workspace. Antes de delegar, a sessão roda `git fetch origin` e
    `git merge-base --is-ancestor origin/main HEAD`. Saída 0, segue; outra, avisa o humano e
-   não mexe no workspace. Substitui a decisão 4 da ADR-0006.
+   não mexe no workspace. Se a atualização mudar `CLAUDE.md` ou `.claude/`, a sessão avisa
+   que pode precisar ser reiniciada; se mudar os docs do fluxo, lê de novo. A checagem não
+   vale na retomada: atualizar a branch de um agente parado mudaria o `HEAD` dos dados de
+   retomada. Substitui a decisão 4 da ADR-0006 e o ponteiro para "Checkout em dia" da
+   ADR-0007.
 3. **Branch.** O `implementer` usa a branch do workspace, sem criar outra. Nem o hook
    `review_gate.py` nem o PR exigem o prefixo `agent/`: o hook só confere que há uma branch
-   (não `HEAD` destacado) e que a versão publicada está no commit revisado. Só se a pasta
-   estiver na `main` ou com `HEAD` destacado, ele cria `agent/bme-<n>-<slug>` a partir de
-   `origin/main`, como antes. O `code-reviewer` acha o `BME-n` também em `bme-<n>-...`.
+   (não `HEAD` destacado) e que a versão publicada está no commit revisado. O
+   `code-reviewer` acha o `BME-n` também em `bme-<n>-...`.
 4. **Retomada.** Continuando com `SendMessage` ou chamando um `implementer` novo com os dados
    de retomada, o agente trabalha na mesma pasta, a do workspace. Saem as regras de liberar o
    worktree antigo (`git worktree remove`, as "três condições") e a pasta dos dados de
    retomada. Substitui a decisão 1 da ADR-0006 e, na decisão 2, a parte sobre liberar
-   worktree; o pedido de chamar um subagente no lugar do `implementer` continua.
+   worktree; o pedido de chamar um subagente no lugar do `implementer` continua. Na ADR-0003,
+   saem a pasta dos dados de retomada e o "mesmo worktree".
 
 Substitui a ADR-0008. A decisão 3 da ADR-0006 (trabalho próprio diante de mudança
 desconhecida) continua.
