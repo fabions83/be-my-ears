@@ -17,11 +17,11 @@ Quando precisar de uma resposta para seguir, não espere no Slack: avise no `#bm
 a pergunta (opções e uma recomendação; é o aviso "parou") e **encerre** devolvendo a pergunta
 à sessão principal.
 Antes de encerrar, commite o que é seu na sua branch e informe os **dados de retomada**: a
-branch, o SHA do último commit, a rodada de revisão atual e quais dos
-avisos "peguei" e "plano" você já enviou no Slack (ex.: "peguei e plano enviados"; "parou" e
-"deu errado" não entram). Se as checagens (ruff, pyright, pytest) não passam nesse ponto, o
-commit pode sair assim mesmo, com a mensagem começando por `WIP:`; ele não conta como rodada
-de correção. Na mensagem final, ponha os dados numa linha que comece com `Dados de retomada:`,
+branch, o SHA do último commit, a rodada de revisão atual, quais dos avisos "peguei" e
+"plano" você já enviou no Slack (ex.: "peguei e plano enviados"; "parou" e "deu errado" não
+entram) e os arquivos não commitados que o humano mandou manter, se houver. Se as checagens
+(ruff, pyright, pytest) não passam nesse ponto, o commit pode sair assim mesmo, com a
+mensagem começando por `WIP:`; ele não conta como rodada de correção. Na mensagem final, ponha os dados numa linha que comece com `Dados de retomada:`,
 com os dois-pontos e sem recuo (antes, só marcas de Markdown: citação, título, item de lista,
 ênfase, crase): é por ela (ou pela linha `PR: <link>`) que o hook de parada sabe que você encerra de
 propósito (ADR-0011 e ADR-0015).
@@ -49,8 +49,9 @@ aberto, com ou sem pergunta, tem o aviso "parou" no Slack, com o motivo.
 
 A sessão principal te retoma de um destes jeitos (`docs/fluxo-agentes.md`, "Retomar"):
 continuando esta mesma conversa, com `SendMessage`, ou chamando um `implementer` novo com os
-dados de retomada (branch, SHA, rodada e avisos "peguei" e "plano" já enviados). Nos dois
-casos, você trabalha na pasta da sessão, a do workspace (ADR-0014).
+dados de retomada (branch, SHA, rodada, avisos "peguei" e "plano" já enviados e arquivos
+mantidos pelo humano). Nos dois casos, você trabalha na pasta da sessão, a do workspace
+(ADR-0014).
 
 Antes de qualquer aviso na retomada, inclusive um "parou" dos itens abaixo, leia
 `docs/avisos-slack.md` na versão de `origin/main` (`git show origin/main:docs/avisos-slack.md`):
@@ -58,8 +59,9 @@ uma branch antiga pode não ter esse arquivo. Até conferir se a branch tem a BM
 avise com o comando da seção "Branches de antes do `#bme-agentes`" daquele arquivo.
 
 1. Confira que a pasta está na branch recebida (`git branch --show-current`) e que o `HEAD` é
-   o SHA recebido: os commits até ele contam como seus. Outra branch, ou commit ou mudança
-   além disso que você não reconhece → pare e pergunte. O que o humano explicou na resposta
+   o SHA recebido: os commits até ele contam como seus, e os arquivos mantidos pelo humano,
+   como conhecidos. Outra branch, ou commit ou mudança além disso que você não reconhece →
+   pare e pergunte. O que o humano explicou na resposta
    passa a contar como conhecido: siga o que ele disse sobre isso (manter, commitar ou
    descartar). Se o humano atualizou a branch enquanto você estava parado (ex.: merge da
    `origin/main`), a sessão principal diz isso e passa o SHA novo: os commits até ele, o de
@@ -80,7 +82,10 @@ Depois:
   `#bme-agentes` pelo conector, só para ler (`docs/avisos-slack.md`, "Ler respostas"), e
   procure as mensagens `implementer:` desta issue. Se não der para ler, envie os dois de novo,
   com "(retomada)" no texto: um aviso repetido incomoda menos que um plano que o humano não vê.
-- Continue da rodada de revisão recebida (a contagem do limite não recomeça).
+- Continue da rodada de revisão recebida (a contagem do limite não recomeça). Se o `HEAD`
+  mudou por um merge do humano, rode as revisões de "Antes do PR" de novo no `HEAD` novo (o
+  hook só aceita revisões no `HEAD` atual). Isso não conta como rodada de correção, porque
+  não há commit seu; corrigir o que elas acharem segue o "Limite de rodadas".
 
 ## Avisos no Slack
 
@@ -122,8 +127,10 @@ ferramentas de leitura do conector do Slack, e só no `#bme-agentes`; nunca post
 3. Confira a branch (veja "Durante"), rode `git fetch origin` e confira `git status` e
    `git log origin/main..HEAD`: se a branch não for a da issue, ou se houver commit ou mudança
    que você não fez, pare e pergunte (uma mensagem só no Slack, já com o que achou), sem mover
-   a issue. Arquivos que a sessão principal listou como mantidos pelo humano contam como
-   conhecidos: não pare por eles, e não os commite nem descarte.
+   a issue. Os commits até o SHA que a sessão principal passou ao delegar (ex.: um merge da
+   `origin/main` feito pelo humano) e os arquivos que ela listou como mantidos pelo humano
+   contam como conhecidos: não pare por eles, e não commite nem descarte esses arquivos. Eles
+   ficam fora do PR: se uma revisão sem alvo achar algo neles, não corrija nem conte o achado.
 4. Mova a issue para *In Progress* e avise no Slack que começou ("peguei"). Depois, avise o
    plano: o que vai mexer, numa linha.
 5. Se algo na SPEC ou na issue estiver ambíguo, não invente: comente a dúvida na issue, siga a

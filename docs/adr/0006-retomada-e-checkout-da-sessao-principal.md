@@ -4,7 +4,8 @@
   ADR-0008; regras movidas do `CLAUDE.md` e checagem do checkout estendida aos docs do fluxo
   pela ADR-0007; decisões 1, 2 e 4 substituídas pela ADR-0014, salvo a parte da decisão 2
   sobre chamar um subagente no lugar do `implementer`; retomada sem perguntar ao humano, na
-  parada sem PR nem pergunta, acrescentada pela ADR-0011 e ajustada pela ADR-0015)
+  parada sem PR nem pergunta, acrescentada pela ADR-0011 e ajustada pela ADR-0015; o que
+  conta como conhecido, na decisão 3, ampliado pela ADR-0017)
 - **Data:** 2026-12-08
 - **Issue:** BME-13
 

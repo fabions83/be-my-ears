@@ -14,8 +14,10 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Pediram para implementar uma? A sessão
    principal **delega ao agente `implementer`** e não implementa ela mesma: repassa a
-   referência da issue e as restrições que o humano deu, sem plano próprio. No fim, relata ao
-   humano o link do PR e o resumo das revisões.
+   referência da issue, as restrições que o humano deu e o SHA do `HEAD` da pasta
+   (`git rev-parse HEAD`), sem plano próprio; os commits até esse SHA (um merge feito pelo
+   humano, por exemplo) contam como conhecidos para o agente. No fim, relata ao humano o link
+   do PR e o resumo das revisões.
 2. Confira a branch com `git branch --show-current`. Se a sessão está na `main`, com `HEAD`
    destacado (a saída é vazia) ou numa branch que não é a da issue, não delegue: peça ao
    humano que abra um workspace do Orca para a issue e delegue de lá. A branch é a da issue
@@ -33,9 +35,10 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
 pergunta com os **dados de retomada**: a branch, o SHA do último commit dele, a rodada de
-revisão em que parou e quais dos avisos "peguei" e "plano" já enviou no Slack (para um
-`implementer` novo não repetir nem perder esses avisos).
-Commits até esse SHA contam como conhecidos.
+revisão em que parou, quais dos avisos "peguei" e "plano" já enviou no Slack (para um
+`implementer` novo não repetir nem perder esses avisos) e os arquivos não commitados que o
+humano mandou manter, se houver (veja "Instruções em dia").
+Commits até esse SHA, e esses arquivos, contam como conhecidos.
 
 ## Instruções em dia
 
@@ -61,8 +64,12 @@ restrição, dizendo quais arquivos são: para o agente, eles passam a contar co
 ### Antes de retomar
 
 Na retomada, a checagem é outra: atualizar a branch de um agente parado mudaria o `HEAD` que
-ele espera encontrar nos dados de retomada. Antes de retomar, a sessão roda `git fetch origin`
-e confere se a `origin/main` mudou alguma instrução que a branch ainda não tem:
+ele espera encontrar nos dados de retomada. Vale para toda retomada, inclusive a sem pergunta
+(veja "Parada sem PR nem pergunta"). Antes de retomar, a sessão confere primeiro que
+`git rev-parse HEAD` é o SHA dos dados de retomada: se não for, alguém mexeu na branch
+durante a parada, e ela pergunta ao humano o que houve antes de retomar. Depois, roda
+`git fetch origin` e confere se a `origin/main` mudou alguma instrução que a branch ainda não
+tem:
 
 ```sh
 git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md docs/avisos-slack.md scripts/notify_slack.py
@@ -71,8 +78,9 @@ git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.
 Saída vazia: retoma. Com arquivos: avisa o humano, com a lista, antes de retomar. Ele decide
 se retoma assim mesmo, com as instruções da branch, ou se atualiza a branch antes (merge da
 `origin/main`, nunca rebase, que pediria force push). Se ele atualizar, a sessão passa ao
-agente o SHA novo (veja "Retomar"). Se o merge mudou `CLAUDE.md` ou `.claude/`, a sessão e o
-agente parado continuam com a versão que já carregaram: o humano reinicia a sessão, e ela
+agente o SHA novo (veja "Retomar"). Se o merge mudou `docs/fluxo-agentes.md` ou
+`docs/avisos-slack.md`, a sessão os lê de novo. Se mudou `CLAUDE.md` ou `.claude/`, a sessão
+e o agente parado continuam com a versão que já carregaram: o humano reinicia a sessão, e ela
 retoma com um `implementer` novo, com os dados de retomada, e não com `SendMessage`.
 
 ## Retomar
@@ -106,7 +114,8 @@ mesmo commit começa do zero (ADR-0015).
 Se ainda assim ele encerrar sem essas linhas, a sessão principal lê a mensagem final:
 
 - **Sem pergunta ao humano** (ex.: só o relatório de uma revisão): ela o retoma com
-  `SendMessage`, **sem perguntar ao humano**. Diz que siga do passo em que estava, até o PR
+  `SendMessage`, **sem perguntar ao humano**, salvo se a checagem de "Antes de retomar" listar
+  arquivos: aí ela avisa o humano, como lá. Diz que siga do passo em que estava, até o PR
   aberto, e informa a branch e o SHA, que tira da própria pasta do workspace, onde ele
   trabalha (`git branch --show-current` e `git rev-parse HEAD`). Nada vai para o humano.
 - **Com pergunta ao humano**, mesmo sem a linha `Dados de retomada:`: é uma parada com
