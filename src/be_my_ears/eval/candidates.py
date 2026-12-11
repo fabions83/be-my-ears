@@ -85,11 +85,12 @@ def _packages(*parts: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(sorted({p for part in parts for p in part}))
 
 
-# O Basic Pitch lê o áudio com o librosa e roda o modelo ONNX no onnxruntime; a ByteDance e o
-# Demucs rodam no PyTorch.
+# O Basic Pitch lê o áudio com o librosa (que decodifica pelo audioread) e roda o modelo ONNX no
+# onnxruntime; a ByteDance e o Demucs rodam no PyTorch.
+_LIBROSA = ("audioread", "librosa")
 _TRANSCRIBERS: dict[str, _Part[TranscriberFactory]] = {
-    "basic-pitch": _Part(_basic_pitch, ("basic-pitch", "librosa", "onnxruntime")),
-    "bytedance-piano": _Part(_bytedance, ("librosa", "piano-transcription-inference", "torch")),
+    "basic-pitch": _Part(_basic_pitch, ("basic-pitch", *_LIBROSA, "onnxruntime")),
+    "bytedance-piano": _Part(_bytedance, (*_LIBROSA, "piano-transcription-inference", "torch")),
 }
 _SEPARATORS: dict[str, _Part[SeparatorFactory]] = {
     "htdemucs-other": _Part(_demucs("htdemucs", "other"), ("demucs", "torch")),

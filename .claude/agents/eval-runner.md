@@ -22,8 +22,8 @@ para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comand
 - **Candidatos precisam do extra `models`.** Todo transcritor que não é o `oracle` (ex.:
   `htdemucs-other+basic-pitch`, `basic-pitch`) usa as bibliotecas do extra `models` (ADR-0012).
   Sem `--extra models`, o `uv run` monta num worktree novo um venv sem elas, e o eval sai com
-  código 1 e `bme-eval: erro: falha ao importar ...`. O `oracle` não precisa do extra: rodá-lo com ele só instala o
-  PyTorch à toa.
+  código 1 e `bme-eval: erro: falha ao importar ...`. O `oracle` não precisa do extra: rodá-lo
+  com ele só instala o PyTorch à toa.
 - **Pesos.** Na primeira vez, cada modelo baixa os seus pesos, conferidos por SHA-256:
   ~84 MB do `htdemucs` (o do candidato padrão), ~55 MB do `htdemucs_6s` e ~172 MB da
   ByteDance, ~310 MB ao todo. O `basic-pitch` não baixa nada (os pesos vêm no pacote). Os
@@ -34,8 +34,7 @@ para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comand
 - **Cache compartilhado.** Outras rodadas (ex.: o `eval-runner` de outro workspace) podem usar
   o mesmo `data/cache` ao mesmo tempo. Os downloads e a geração dos trechos seguram travas de
   arquivo, e a rodada que chega depois espera, com a mensagem `esperando outra rodada
-  liberar ...`: não é travamento. Base anterior às travas (BME-30) não as tem: rode os seus
-  dois lados em sequência, como manda o passo 4.
+  liberar ...`: não é travamento. Base anterior às travas (BME-30) não as tem.
 
 1. Use a base e a branch recebidas pelo nome (ex.: `origin/main...agent/bme-8-basic-pitch`).
    Sem branch no pedido, não rode: responda pedindo o nome. Não use o `HEAD` da pasta no lugar:
@@ -51,8 +50,9 @@ para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comand
    de ninguém. Passe `--output` num diretório temporário e `--data-dir` apontando para o
    `data/cache/eval` do checkout principal (a primeira linha de `git worktree list`), que não
    é apagado junto com worktrees de agentes. Rode um lado depois do outro, nunca os dois ao
-   mesmo tempo: eles baixam para as mesmas pastas de cache, e dois downloads simultâneos do
-   mesmo arquivo se atrapalham. Remova os worktrees temporários no fim
+   mesmo tempo: os dois disputariam a CPU, e o tempo medido de cada lado sairia distorcido;
+   numa base anterior às travas (BME-30), dois downloads simultâneos do mesmo arquivo também
+   se atrapalham. Remova os worktrees temporários no fim
    (`git worktree remove <dir-temporário>`).
 5. Antes de rodar a base com um candidato, confira se ela o tem. Primeiro o extra:
    `git show <sha-da-base>:pyproject.toml` precisa ter `models = [` na seção
@@ -67,7 +67,12 @@ para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comand
    `src/be_my_ears/eval/candidates.py`, ex.: `context.torch`): se mudarem entre os lados, diga
    isso junto do delta (ADR-0012). Chave ausente de um lado (ex.: base anterior a essas chaves)
    é versão desconhecida, e não igual; diga isso também. O `oracle` não usa modelo nenhum e
-   não grava essas chaves: nele, compare só as três chaves acima.
+   não grava essas chaves: nele, compare só as três chaves acima. Desde a BME-30, o campo
+   `transcriber` do JSON é o nome da CLI (ex.: `htdemucs-other+basic-pitch`) e `model` é o
+   nome com a versão; numa base anterior, `transcriber` traz o nome com a versão e não há
+   `model`. Não leia essa diferença como troca de transcritor. O tempo médio também mudou de
+   método: desde a BME-30, ele não inclui o aquecimento do runtime; numa base anterior, o
+   primeiro trecho o inclui. Diga isso se comparar tempos.
 
 ## Métrica
 

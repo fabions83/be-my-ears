@@ -29,7 +29,7 @@ transcritor (`oracle` ou um candidato da M1b, como `htdemucs-other+basic-pitch`;
 `--scenario A|B` limita os cenários e `--output <arquivo>.json` grava o resultado. Os candidatos
 precisam do extra `models` (`uv run --extra models bme-eval run ...`) e baixam os pesos para
 `data/cache/models/` (~310 MB, conferidos por SHA-256). O projeto não instala em macOS Intel
-(sem PyTorch lá). Detalhes na ADR-0002 e na ADR-0012.
+(sem PyTorch lá; ADR-0015). Detalhes na ADR-0002 e na ADR-0012.
 
 O CI (`.github/workflows/ci.yml`) roda ruff, pyright e pytest em todo PR e push para `main`.
 

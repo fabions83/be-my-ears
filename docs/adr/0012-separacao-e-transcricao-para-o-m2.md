@@ -126,3 +126,10 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
 - O tempo medido depende da máquina e da carga dela na hora; é indicativo.
 - Mudar a versão de um pacote de modelo ou os pesos exige um novo baseline; as versões vão no
   `context` de cada resultado do eval.
+
+## Revisões
+
+- **2026-12-10 (BME-26, BME-30):** o macOS em Intel virou decisão de plataforma na
+  [ADR-0015](0015-plataformas-suportadas.md). O eval passou a aquecer o transcritor uma vez,
+  sem medir, antes da rodada: o tempo médio de rodadas novas não inclui o aquecimento do
+  runtime e sai um pouco menor que o da tabela acima, sem mudança no pipeline. O F1 não muda.

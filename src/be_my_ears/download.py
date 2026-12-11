@@ -68,10 +68,20 @@ def file_lock(target: Path, *, log: bool = True) -> Generator[None]:
 
     É uma trava do sistema (`flock`): o sistema a solta se o processo morrer, então não sobra
     trava presa depois de uma rodada interrompida. Se outra rodada estiver com ela, espera.
+
+    Num cache só de leitura (ex.: pasta de outro usuário, já completa), não dá para criar a
+    trava; aí segue sem ela: ninguém grava ali, e quem precisar gravar falha no próprio arquivo.
     """
-    target.parent.mkdir(parents=True, exist_ok=True)
     lock_path = target.with_name(target.name + LOCK_SUFFIX)
-    with lock_path.open("a") as handle:
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        handle = lock_path.open("a")
+    except OSError:
+        handle = None
+    if handle is None:
+        yield
+        return
+    with handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

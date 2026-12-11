@@ -103,27 +103,27 @@ def soundfont_path(data_dir: Path, manifest: Manifest) -> Path:
     return data_dir / "soundfont" / f"{manifest.soundfont.member_sha256[:16]}.sf2"
 
 
-def fetch_all(manifest: Manifest, data_dir: Path) -> None:
+def fetch_all(manifest: Manifest, data_dir: Path, *, log: bool = True) -> None:
     """Garante no `data_dir` os MIDIs dos trechos e o soundfont, todos verificados.
 
     Segura uma trava no `data_dir` enquanto extrai, para que duas rodadas no mesmo cache não
     gravem no mesmo `.part` ao mesmo tempo.
     """
-    with file_lock(data_dir / "fetch"):
-        _fetch_all_locked(manifest, data_dir)
+    with file_lock(data_dir / "fetch", log=log):
+        _fetch_all_locked(manifest, data_dir, log=log)
 
 
-def _fetch_all_locked(manifest: Manifest, data_dir: Path) -> None:
+def _fetch_all_locked(manifest: Manifest, data_dir: Path, *, log: bool) -> None:
     downloads = data_dir / "downloads"
     wanted = {e.source: (midi_path(data_dir, e.sha256), e.sha256) for e in manifest.excerpts}
     if not all(is_verified(*t) for t in wanted.values()):
-        archive = download(manifest.midi_archive, downloads / "midi-archive.tar.gz")
+        archive = download(manifest.midi_archive, downloads / "midi-archive.tar.gz", log=log)
         extract_tar_members(archive, wanted)
 
     sf = manifest.soundfont
     sf_dest = soundfont_path(data_dir, manifest)
     if not is_verified(sf_dest, sf.member_sha256):
-        deb = download(sf.package, downloads / "soundfont.deb")
+        deb = download(sf.package, downloads / "soundfont.deb", log=log)
         data_tar, compression = deb_data_tar(deb)
         extract_tar_members(
             data_tar, {sf.member: (sf_dest, sf.member_sha256)}, compression=compression

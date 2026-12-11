@@ -110,7 +110,7 @@ def build_dataset(
 def _build_dataset_locked(
     manifest: Manifest, data_dir: Path, *, limit: int | None, log: bool
 ) -> list[RenderedExcerpt]:
-    fetch_all(manifest, data_dir)
+    fetch_all(manifest, data_dir, log=log)
     soundfont = soundfont_path(data_dir, manifest)
     fluidsynth = render.fluidsynth_version()
     specs = manifest.excerpts if limit is None else manifest.excerpts[:limit]

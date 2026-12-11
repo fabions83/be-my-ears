@@ -130,6 +130,7 @@ def test_oracle_through_registry(tmp_path: Path) -> None:
 def test_oracle_has_no_model_packages() -> None:
     assert model_packages("oracle") == ()
     assert model_packages("htdemucs-other+basic-pitch") == (
+        "audioread",
         "basic-pitch",
         "demucs",
         "librosa",

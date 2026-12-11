@@ -2,6 +2,7 @@ import hashlib
 import http.client
 import io
 import lzma
+import os
 import tarfile
 import threading
 import time
@@ -198,6 +199,20 @@ def test_file_lock_is_released_after_an_error(tmp_path: Path) -> None:
         raise RuntimeError("falhou")
     with dl.file_lock(target, log=False):  # não fica presa
         pass
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root grava em pasta só de leitura")
+def test_file_lock_skips_a_read_only_cache(tmp_path: Path) -> None:
+    """Num cache completo mas só de leitura, a rodada segue sem a trava em vez de falhar."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.chmod(0o500)
+    try:
+        with dl.file_lock(cache / "rendered", log=False):
+            pass
+        assert list(cache.iterdir()) == []
+    finally:
+        cache.chmod(0o700)
 
 
 def ar_archive(members: dict[str, bytes]) -> bytes:
