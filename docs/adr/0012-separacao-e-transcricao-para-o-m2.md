@@ -130,6 +130,6 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
 ## Revisões
 
 - **2026-12-10 (BME-26, BME-30):** o macOS em Intel virou decisão de plataforma na
-  [ADR-0015](0015-plataformas-suportadas.md). O eval passou a aquecer o transcritor uma vez,
+  [ADR-0016](0016-plataformas-suportadas.md). O eval passou a aquecer o transcritor uma vez,
   sem medir, antes da rodada: o tempo médio de rodadas novas não inclui o aquecimento do
   runtime e sai um pouco menor que o da tabela acima, sem mudança no pipeline. O F1 não muda.

@@ -1,4 +1,4 @@
-# ADR-0015: Plataformas suportadas (macOS em ARM e Linux)
+# ADR-0016: Plataformas suportadas (macOS em ARM e Linux)
 
 - **Status:** aceita
 - **Data:** 2026-12-10
