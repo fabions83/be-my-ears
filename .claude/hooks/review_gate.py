@@ -103,8 +103,9 @@ STOP_AGENT = "implementer"
 STOP_MARKER_RE = re.compile(
     r"^(?:>[ \t]?)*"  # citação
     r"(?:\#{1,6}[ \t]+)?"  # título
-    # Item de lista com um espaço só depois do marcador; `+` fica de fora (linha adicionada).
-    r"(?:(?:[-*]|\d{1,3}[.)])[ \t](?![ \t]))?"
+    # Item de lista com um espaço só depois do marcador (TAB não: `-<TAB>` é linha removida de
+    # um diff); `+` fica de fora (linha adicionada).
+    r"(?:(?:[-*]|\d{1,3}[.)]) (?![ \t]))?"
     r"[*_`]*"  # ênfase, crase
     r"(?:dados[ \t]+de[ \t]+retomada[*_`]*[ \t]*:"
     r"|(?:link[ \t]+do[ \t]+)?pr(?:[ \t]+aberto|[ \t]+\#\d+)?[*_`]*:[*_`]*[ \t]*"

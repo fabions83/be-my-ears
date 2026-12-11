@@ -30,7 +30,7 @@ e a pergunta deixa de fazer diferença.
    dois-pontos são obrigatórios) ou com a linha do PR seguida do link
    (`https://github.com/<dono>/<repo>/pull/<n>`). Antes dela, valem só marcas de Markdown:
    citação (`>`), título (`#` e espaço), item de lista (`-`, `*` ou número, seguido de um
-   espaço só), ênfase e crase; título e item de lista podem vir juntos. Uma linha que começa
+   espaço só, não TAB), ênfase e crase; título e item de lista podem vir juntos. Uma linha que começa
    com espaço, com `+` ou com `-` colado no texto ou seguido de mais de um espaço, como numa
    linha de diff, não conta.
 2. **Formas da linha do PR.** Valem `PR:`, `PR aberto:`, `PR #<n>:` e `Link do PR:`. O
