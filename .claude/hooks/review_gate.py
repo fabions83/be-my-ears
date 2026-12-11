@@ -94,13 +94,17 @@ API_WRITE_RE = re.compile(
 # ter uma linha que *comece* com `PR: <link do PR>` ou com `Dados de retomada:`. Só no início
 # da linha, depois de marcas de Markdown: um relatório de revisão que cite essas palavras no
 # meio do texto, ou um link de outro PR, não conta como parada de propósito. A linha não pode
-# começar com espaço, nem com `-` colado no texto: assim uma linha de diff citada num relatório
-# (contexto ` ...` ou removida `-...`) também não conta.
+# começar com espaço, nem com `-` colado no texto ou seguido de mais de um espaço, nem com `+`:
+# assim uma linha de diff citada num relatório (contexto ` ...`, removida `-...`, adicionada
+# `+...`) em geral também não conta. Limite: `- PR: <link>` pode ser item de lista ou a
+# remoção de uma linha recuada de um espaço.
 # Formas aceitas da linha do PR: `PR:`, `PR aberto:`, `PR #12:` e `Link do PR:`.
 STOP_AGENT = "implementer"
 STOP_MARKER_RE = re.compile(
     r"^(?:>[ \t]?)*"  # citação
-    r"(?:\#{1,6}[ \t]+|(?:[-*+]|\d{1,3}[.)])[ \t]+)?"  # título ou item de lista
+    r"(?:\#{1,6}[ \t]+)?"  # título
+    # Item de lista com um espaço só depois do marcador; `+` fica de fora (linha adicionada).
+    r"(?:(?:[-*]|\d{1,3}[.)])[ \t](?![ \t]))?"
     r"[*_`]*"  # ênfase, crase
     r"(?:dados[ \t]+de[ \t]+retomada[*_`]*[ \t]*:"
     r"|(?:link[ \t]+do[ \t]+)?pr(?:[ \t]+aberto|[ \t]+\#\d+)?[*_`]*:[*_`]*[ \t]*"

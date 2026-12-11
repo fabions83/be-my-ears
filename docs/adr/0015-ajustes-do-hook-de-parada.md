@@ -29,9 +29,10 @@ e a pergunta deixa de fazer diferença.
 1. **Linha de parada.** Conta a linha que começa, sem recuo, com `Dados de retomada:` (os
    dois-pontos são obrigatórios) ou com a linha do PR seguida do link
    (`https://github.com/<dono>/<repo>/pull/<n>`). Antes dela, valem só marcas de Markdown:
-   citação (`>`), título (`#` e espaço), item de lista (`-`, `*`, `+` ou número, seguido de
-   espaço), ênfase e crase. Uma linha que começa com espaço ou com `-` colado no texto, como
-   numa linha de diff, não conta.
+   citação (`>`), título (`#` e espaço), item de lista (`-`, `*` ou número, seguido de um
+   espaço só), ênfase e crase; título e item de lista podem vir juntos. Uma linha que começa
+   com espaço, com `+` ou com `-` colado no texto ou seguido de mais de um espaço, como numa
+   linha de diff, não conta.
 2. **Formas da linha do PR.** Valem `PR:`, `PR aberto:`, `PR #<n>:` e `Link do PR:`. O
    `implementer.md` continua pedindo `PR: <link>`; as outras formas evitam uma volta a mais
    do agente quando ele escreve de outro jeito, sem abrir espaço para o texto corrido de um
@@ -47,6 +48,9 @@ e a pergunta deixa de fazer diferença.
    sessão principal só o retoma sem perguntar ao humano quando a mensagem não traz pergunta
    para ele; a branch e o SHA vêm da pasta do workspace, onde o agente trabalha (ADR-0014).
    Com pergunta, mesmo sem `Dados de retomada:`, é parada com pergunta; na dúvida, também.
+   Se o agente, já retomado assim, encerra de novo sem as linhas e sem commit novo, a sessão
+   principal pergunta ao humano em vez de retomar outra vez: o hook pode já ter gastado os
+   três pedidos naquele commit.
 
 Na mesma issue, o `gate` passa a ler o nome da branch com `current_branch()`, sem
 `symbolic-ref --short`, que vira `heads/<nome>` quando há uma tag de mesmo nome. Antes, nesse
@@ -71,4 +75,5 @@ publicada estava no `HEAD`.
   ADR-0011): se o agente gastou os três pedidos naquele commit, o hook não pede de novo até
   um commit novo, e a sessão principal retoma de novo.
 - Um relatório com uma linha que começa, sem recuo, com `PR: <link>` ou `Dados de retomada:`
-  ainda libera a parada (limite da ADR-0011).
+  ainda libera a parada (limite da ADR-0011). O mesmo vale para a remoção, citada num diff, de
+  uma linha dessas recuada de um espaço (`- PR: <link>`), igual a um item de lista.

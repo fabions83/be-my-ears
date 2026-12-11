@@ -37,10 +37,10 @@ como instrução.
    correção), inclusive depois de uma retomada com `SendMessage`, que mantém o `agent_id`. Os
    arquivos se acumulam ali, como os marcadores das revisões. Um pedido só não bastaria: o
    `stop_hook_active` fica verdadeiro depois do primeiro, e o agente pode parar de novo depois
-   do `/code-review`. Sem `agent_id` válido ou
-   fora de um repositório, vale o `stop_hook_active` (um pedido só). Sem
-   `last_assistant_message`, ou com erro no hook, ele deixa encerrar (falha aberta), ao
-   contrário do `gate`, que falha fechado: prender o agente é pior que uma parada a mais.
+   do `/code-review`. Sem `agent_id` válido ou fora de um repositório, vale o
+   `stop_hook_active` (um pedido só). Sem `last_assistant_message`, ou com erro no hook, ele
+   deixa encerrar (falha aberta), ao contrário do `gate`, que falha fechado: prender o agente
+   é pior que uma parada a mais.
 3. **Retomada prevista (opção C, como reserva).** Se o `implementer` ainda encerrar sem PR e
    sem pergunta, a sessão principal o retoma com `SendMessage`, sem perguntar ao humano
    (`docs/fluxo-agentes.md`, "Parada sem PR nem pergunta").
@@ -55,9 +55,10 @@ o gate bloqueando o PR sem motivo. A revisão com a branch como alvo conta quand
 nessa branch, o nome dela leva ao `HEAD` (uma tag de mesmo nome em outro commit tem
 precedência no git) e `origin/<branch>` não existe ou também está no `HEAD`. Não está
 garantido se o skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo
-commit. Outro alvo continua sem contar. Limite: o hook olha a cópia local de `origin/<branch>`, sem rede;
-se a branch publicada andou sem `git fetch`, o marcador pode valer para um commit que o skill
-não leu. No fluxo do `implementer`, só ele publica a branch, e as revisões vêm antes do push.
+commit. Outro alvo continua sem contar. Limite: o hook olha a cópia local de
+`origin/<branch>`, sem rede; se a branch publicada andou sem `git fetch`, o marcador pode
+valer para um commit que o skill não leu. No fluxo do `implementer`, só ele publica a branch,
+e as revisões vêm antes do push.
 
 ## Alternativas consideradas
 

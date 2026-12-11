@@ -611,6 +611,9 @@ def blocks(result: subprocess.CompletedProcess[str]) -> bool:
         f"--- PR: {PR_LINK}",
         f" - PR: {PR_LINK}",
         "-Dados de retomada: nenhum",
+        f"+ PR: {PR_LINK}",
+        f"+PR: {PR_LINK}",
+        "-  Dados de retomada: x",
     ],
 )
 def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: str) -> None:
@@ -638,6 +641,9 @@ def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: 
         f"PR #12: {PR_LINK}",
         f"Link do PR: {PR_LINK}",
         f"**Link do PR:** {PR_LINK}",
+        f"### 1. PR: {PR_LINK}",
+        "## - Dados de retomada: x",
+        f"* PR: {PR_LINK}",
     ],
 )
 def test_implementer_with_marker_line_may_stop(message: str) -> None:

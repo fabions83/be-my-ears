@@ -80,6 +80,11 @@ Se ainda assim ele encerrar sem essas linhas, a sessão principal lê a mensagem
   pergunta. Ela repassa a pergunta ao humano e retoma o agente com a resposta, como em
   "Retomar". Na dúvida, trate como pergunta.
 
+Limite: depois de três pedidos no mesmo commit, o hook não pede mais até um commit novo, e a
+retomada sem perguntar não zera a conta. Se o agente, já retomado assim, encerrar de novo sem
+as linhas e sem commit novo, a sessão principal não o retoma sozinha outra vez: pergunta ao
+humano (ADR-0015).
+
 ## Pedidos que não exigem decisão do humano
 
 O `implementer` chama o `code-reviewer` e o `eval-runner` com a ferramenta `Agent`. Se ela
