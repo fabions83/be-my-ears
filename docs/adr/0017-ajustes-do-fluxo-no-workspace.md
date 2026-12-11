@@ -46,7 +46,9 @@ PR dela (BME-29) passaram do limite de rodadas, e alguns achados ficaram para a 
    `HEAD` ao delegar: os commits até ele (ex.: um merge feito pelo humano) contam como
    conhecidos.
 4. **Antes de retomar.** Em toda retomada, inclusive a sem pergunta, a sessão principal
-   confere que o `HEAD` é o SHA dos dados de retomada (se não for, pergunta ao humano), roda
+   confere que o `HEAD` é o SHA dos dados de retomada (se não for, pergunta ao humano; a
+   exceção é a parada que já listou commits desconhecidos, em que a diferença é esperada e o
+   `HEAD` atual vira o SHA novo; sem dados de retomada, essa parte fica de fora), roda
    `git fetch origin` e
    `git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md
    docs/avisos-slack.md scripts/notify_slack.py`. Com arquivos na saída, avisa o humano

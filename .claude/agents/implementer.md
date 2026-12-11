@@ -36,8 +36,8 @@ Todo "pare e pergunte" deste arquivo segue esta forma, com estas exceções:
 - Commit que você não reconhece, ou algo desconhecido já no índice: não commite nada. Informe
   como SHA o do seu último commit, e não o `HEAD`, e liste os commits desconhecidos.
 - Fora da sua branch (antes de conferi-la, ou na retomada com a pasta em outra branch): não
-  commite nada; devolva a pergunta e os dados de retomada que recebeu (branch, SHA, rodada e
-  avisos enviados), se houver. Sem dados, a linha vai assim mesmo (ex.: `Dados de retomada:
+  commite nada; devolva a pergunta e os dados de retomada que recebeu (branch, SHA, rodada,
+  avisos enviados e arquivos mantidos pelo humano), se houver. Sem dados, a linha vai assim mesmo (ex.: `Dados de retomada:
   nenhum, ainda fora da branch`).
 
 Quando o que falta não é decisão do humano (um subagente chamado pela sessão principal), a

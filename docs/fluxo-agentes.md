@@ -66,10 +66,13 @@ restrição, dizendo quais arquivos são: para o agente, eles passam a contar co
 Na retomada, a checagem é outra: atualizar a branch de um agente parado mudaria o `HEAD` que
 ele espera encontrar nos dados de retomada. Vale para toda retomada, inclusive a sem pergunta
 (veja "Parada sem PR nem pergunta"). Antes de retomar, a sessão confere primeiro que
-`git rev-parse HEAD` é o SHA dos dados de retomada: se não for, alguém mexeu na branch
-durante a parada, e ela pergunta ao humano o que houve antes de retomar. Depois, roda
-`git fetch origin` e confere se a `origin/main` mudou alguma instrução que a branch ainda não
-tem:
+`git rev-parse HEAD` é o SHA dos dados de retomada. Se não for, e a parada não listou commits
+desconhecidos, alguém mexeu na branch durante a parada: ela pergunta ao humano o que houve
+antes de retomar. Se a parada listou commits desconhecidos, o `HEAD` diferente é esperado: a
+pergunta já foi ao humano, e a sessão retoma passando o `HEAD` atual como SHA novo, se ele
+mandou manter esses commits. Sem dados de retomada (parada sem a linha), não há SHA com que
+comparar: essa parte fica de fora. Depois, roda `git fetch origin` e confere se a
+`origin/main` mudou alguma instrução que a branch ainda não tem:
 
 ```sh
 git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md docs/avisos-slack.md scripts/notify_slack.py
@@ -117,7 +120,8 @@ Se ainda assim ele encerrar sem essas linhas, a sessão principal lê a mensagem
   `SendMessage`, **sem perguntar ao humano**, salvo se a checagem de "Antes de retomar" listar
   arquivos: aí ela avisa o humano, como lá. Diz que siga do passo em que estava, até o PR
   aberto, e informa a branch e o SHA, que tira da própria pasta do workspace, onde ele
-  trabalha (`git branch --show-current` e `git rev-parse HEAD`). Nada vai para o humano.
+  trabalha (`git branch --show-current` e `git rev-parse HEAD`). Fora o aviso da checagem de
+  "Antes de retomar", nada vai para o humano.
 - **Com pergunta ao humano**, mesmo sem a linha `Dados de retomada:`: é uma parada com
   pergunta. Ela repassa a pergunta ao humano e retoma o agente com a resposta, como em
   "Retomar". Na dúvida, trate como pergunta.
