@@ -61,6 +61,9 @@ A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `im
 
 Nos dois casos, o agente trabalha na mesma pasta, a do workspace.
 
+Uma pergunta sem a linha `Dados de retomada:` também segue este caminho: veja "Parada sem PR
+nem pergunta", abaixo.
+
 ## Parada sem PR nem pergunta
 
 O `implementer` costumava encerrar logo depois de uma revisão (em geral o `/security-review`),

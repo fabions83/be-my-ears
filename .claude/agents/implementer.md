@@ -23,7 +23,7 @@ avisos "peguei" e "plano" você já enviou no Slack (ex.: "peguei e plano enviad
 commit pode sair assim mesmo, com a mensagem começando por `WIP:`; ele não conta como rodada
 de correção. Na mensagem final, ponha os dados numa linha que comece com `Dados de retomada:`,
 com os dois-pontos e sem recuo (antes, só marcas de Markdown: citação, título, item de lista,
-ênfase): é por ela (ou pela linha `PR: <link>`) que o hook de parada sabe que você encerra de
+ênfase, crase): é por ela (ou pela linha `PR: <link>`) que o hook de parada sabe que você encerra de
 propósito (ADR-0011 e ADR-0015).
 Todo "pare e pergunte" deste arquivo segue esta forma, com estas exceções:
 

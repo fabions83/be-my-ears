@@ -108,7 +108,7 @@ STOP_MARKER_RE = re.compile(
     r"[*_`]*"  # ênfase, crase
     r"(?:dados[ \t]+de[ \t]+retomada[*_`]*[ \t]*:"
     r"|(?:link[ \t]+do[ \t]+)?pr(?:[ \t]+aberto|[ \t]+\#\d+)?[*_`]*:[*_`]*[ \t]*"
-    r"(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)",
+    r"(?:\[[^\]\n]*\]\()?<?`?https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?![\w/]))",
     re.IGNORECASE | re.MULTILINE,
 )
 # Quantas vezes, no máximo, o hook pede que o mesmo agente continue no mesmo HEAD. Uma só não

@@ -73,7 +73,9 @@ publicada estava no `HEAD`.
   do agente.
 - Continua sem zerar o contador a retomada depois de uma parada sem as linhas (a opção C da
   ADR-0011): se o agente gastou os três pedidos naquele commit, o hook não pede de novo até
-  um commit novo, e a sessão principal retoma de novo.
+  um commit novo. A sessão principal retoma uma vez e, se ele parar de novo sem commit novo,
+  pergunta ao humano (decisão 5).
 - Um relatório com uma linha que começa, sem recuo, com `PR: <link>` ou `Dados de retomada:`
   ainda libera a parada (limite da ADR-0011). O mesmo vale para a remoção, citada num diff, de
-  uma linha dessas recuada de um espaço (`- PR: <link>`), igual a um item de lista.
+  uma linha dessas recuada de um espaço (`- PR: <link>`), igual a um item de lista. Nesse
+  falso positivo, o hook também zera o contador daquele commit.
