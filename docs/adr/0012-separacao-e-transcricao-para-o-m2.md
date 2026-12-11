@@ -1,6 +1,7 @@
 # ADR-0012: Demucs `htdemucs` (stem "other") + Basic Pitch para o M2
 
-- **Status:** aceita (proposta de recalibrar a meta do cenário B decidida pela ADR-0013)
+- **Status:** aceita (proposta de recalibrar a meta do cenário B decidida pela ADR-0013; teto do
+  `setuptools` substituído pela ADR-0017)
 - **Data:** 2026-12-09
 - **Issue:** BME-8
 
@@ -89,7 +90,8 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
   resolveu (o uv ainda resolve o extra para essa plataforma e esbarra no numpy < 2). Nela, nem
   o `uv sync` básico instala.
 - O `resampy`, usado pelo Basic Pitch, ainda importa o `pkg_resources`, que saiu do
-  `setuptools` 81. O extra fixa `setuptools` < 81.
+  `setuptools` 81. O extra fixa `setuptools` < 81 (substituído pela
+  [ADR-0017](0017-resampy-sem-pkg-resources.md): o projeto força o `resampy` 0.4.3).
 
 ## Alternativas consideradas
 
@@ -133,3 +135,8 @@ duas vezes mais rápido no pipeline e não depende de um modelo treinado só em 
   [ADR-0016](0016-plataformas-suportadas.md). O eval passou a aquecer o transcritor uma vez,
   sem medir, antes da rodada: o tempo médio de rodadas novas não inclui o aquecimento do
   runtime e sai um pouco menor que o da tabela acima, sem mudança no pipeline. O F1 não muda.
+- **2026-12-10 (BME-33):** o teto do `setuptools` < 81 deu lugar ao `resampy` 0.4.3, forçado
+  por `override-dependencies`, que não usa o `pkg_resources`
+  ([ADR-0017](0017-resampy-sem-pkg-resources.md)). O transcritor não usa o `resampy`: o eval de
+  `htdemucs` "other" + Basic Pitch deu os mesmos F1 da tabela acima, no total e em cada timbre
+  (A 0,565 e B 0,358).

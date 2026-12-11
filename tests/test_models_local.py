@@ -16,7 +16,7 @@ import pytest
 import soundfile
 
 from be_my_ears.download import is_verified
-from be_my_ears.models import BYTEDANCE_PIANO, HTDEMUCS, Weights
+from be_my_ears.models import BYTEDANCE_PIANO, HTDEMUCS, Weights, require
 from be_my_ears.notes import Note
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,3 +99,16 @@ def test_demucs_writes_a_deterministic_stem(tmp_path: Path) -> None:
     assert rate == RATE
     assert first.shape == (3 * RATE, 2)
     assert np.array_equal(first, second)
+
+
+@needs("basic_pitch", "resampy")
+def test_basic_pitch_and_resampy_load_without_pkg_resources() -> None:
+    # Import dinâmico: o CI roda o pyright sem o extra `models` (ADR-0012).
+    require("basic_pitch.inference")  # o import quebrava sem o pkg_resources (BME-33)
+    resampy = require("resampy")
+
+    # O filtro padrão vem de um arquivo do pacote: é aí que o resampy < 0.4.3 usava o
+    # `pkg_resources` (ADR-0017).
+    signal = np.sin(2 * np.pi * 440.0 * np.arange(RATE) / RATE)
+    resampled = np.asarray(resampy.resample(signal, RATE, 22050))
+    assert resampled.shape == (22050,)

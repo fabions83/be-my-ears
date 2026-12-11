@@ -22,7 +22,6 @@ models = [
     "librosa==1.0.1",
     "onnxruntime==1.32.0",
     "piano-transcription-inference==0.0.6",
-    "setuptools>=77,<85",
     "torch==2.15.0",
 ]
 
@@ -42,6 +41,10 @@ environments = ["sys_platform != 'darwin' or platform_machine == 'arm64'"]
 # usa o modelo ONNX que vem no próprio pacote (onnxruntime), então os runtimes alternativos
 # (TensorFlow, Core ML, TFLite) ficam fora da resolução (ADR-0012).
 exclude-dependencies = ["tensorflow", "tensorflow-macos", "coremltools", "tflite-runtime"]
+# O Basic Pitch 0.4.0 pede resampy < 0.4.3, mas o resampy 0.4.2 importa o `pkg_resources`, que
+# saiu do setuptools 81. O 0.4.3 usa `importlib.resources`; o Basic Pitch só chama o resampy na
+# sonificação, fora da transcrição (ADR-0017).
+override-dependencies = ["resampy==0.4.3"]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
