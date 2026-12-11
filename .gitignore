@@ -58,5 +58,11 @@ data/cache/
 *.sf2
 *.sf3
 *.deb
+midi-archive.tar.gz
+# Downloads interrompidos e travas do cache (`be_my_ears.download`), em qualquer pasta: os pesos
+# dos modelos já são ignorados pela extensão (.th, .pth), mas um `--data-dir` ou `--models-dir`
+# fora de data/cache/ também deixa estes arquivos.
+*.part
+*.bme-lock
 # Fixture MIDI de teste (sempre gerada por nós, nunca do Lakh) entra com uma exceção no caminho
 # exato dela, como `!/tests/fixtures/x.mid`, no PR que a criar.

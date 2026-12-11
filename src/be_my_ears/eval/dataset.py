@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pretty_midi
 
-from be_my_ears.download import sha256_file
+from be_my_ears.download import file_lock, sha256_file
 from be_my_ears.eval import render
 from be_my_ears.eval.excerpt import build_excerpt_midis, notes_of, write_and_reload
 from be_my_ears.eval.fetch import fetch_all, midi_path, soundfont_path
@@ -98,7 +98,18 @@ def _cache_key(spec: ExcerptSpec, manifest: Manifest, fluidsynth: str) -> str:
 def build_dataset(
     manifest: Manifest, data_dir: Path, *, limit: int | None = None, log: bool = True
 ) -> list[RenderedExcerpt]:
-    """Baixa o que faltar, gera os trechos que não estão no cache e devolve todos."""
+    """Baixa o que faltar, gera os trechos que não estão no cache e devolve todos.
+
+    O `data_dir` pode ser compartilhado entre rodadas (ex.: dois `eval-runner`s no mesmo
+    checkout): a geração segura uma trava nele, e a segunda rodada espera e usa o cache pronto.
+    """
+    with file_lock(data_dir / "rendered", log=log):
+        return _build_dataset_locked(manifest, data_dir, limit=limit, log=log)
+
+
+def _build_dataset_locked(
+    manifest: Manifest, data_dir: Path, *, limit: int | None, log: bool
+) -> list[RenderedExcerpt]:
     fetch_all(manifest, data_dir)
     soundfont = soundfont_path(data_dir, manifest)
     fluidsynth = render.fluidsynth_version()

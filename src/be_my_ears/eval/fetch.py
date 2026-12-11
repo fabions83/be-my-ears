@@ -14,7 +14,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import BinaryIO, Literal
 
-from be_my_ears.download import FetchError, download, is_verified, sha256_bytes
+from be_my_ears.download import FetchError, download, file_lock, is_verified, sha256_bytes
 from be_my_ears.eval.manifest import Manifest
 
 Compression = Literal["gz", ""]
@@ -104,7 +104,16 @@ def soundfont_path(data_dir: Path, manifest: Manifest) -> Path:
 
 
 def fetch_all(manifest: Manifest, data_dir: Path) -> None:
-    """Garante no `data_dir` os MIDIs dos trechos e o soundfont, todos verificados."""
+    """Garante no `data_dir` os MIDIs dos trechos e o soundfont, todos verificados.
+
+    Segura uma trava no `data_dir` enquanto extrai, para que duas rodadas no mesmo cache não
+    gravem no mesmo `.part` ao mesmo tempo.
+    """
+    with file_lock(data_dir / "fetch"):
+        _fetch_all_locked(manifest, data_dir)
+
+
+def _fetch_all_locked(manifest: Manifest, data_dir: Path) -> None:
     downloads = data_dir / "downloads"
     wanted = {e.source: (midi_path(data_dir, e.sha256), e.sha256) for e in manifest.excerpts}
     if not all(is_verified(*t) for t in wanted.values()):

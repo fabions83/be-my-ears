@@ -2,13 +2,20 @@
 
 Nada baixado é versionado: os destinos ficam em `data/cache/` (ignorado pelo git). O arquivo
 só é usado depois de conferido; um download parcial nunca fica no lugar do destino.
+
+O cache é compartilhado entre rodadas (ex.: dois `eval-runner`s no mesmo checkout). Cada
+download segura uma trava de arquivo (`file_lock`) no destino, para que duas rodadas não gravem
+no mesmo `.part` ao mesmo tempo: a segunda espera e encontra o arquivo pronto.
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import http.client
 import urllib.request
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -51,11 +58,44 @@ def is_verified(path: Path, sha256: str) -> bool:
     return path.is_file() and sha256_file(path) == sha256
 
 
+# Sufixo dos arquivos de trava (ignorados pelo git, como os `.part`).
+LOCK_SUFFIX = ".bme-lock"
+
+
+@contextmanager
+def file_lock(target: Path, *, log: bool = True) -> Generator[None]:
+    """Trava exclusiva entre processos para `target`, num arquivo `<target><LOCK_SUFFIX>`.
+
+    É uma trava do sistema (`flock`): o sistema a solta se o processo morrer, então não sobra
+    trava presa depois de uma rodada interrompida. Se outra rodada estiver com ela, espera.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = target.with_name(target.name + LOCK_SUFFIX)
+    with lock_path.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if log:
+                print(f"esperando outra rodada liberar {target}…", flush=True)
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
     """Baixa `remote` para `dest` (se ainda não estiver lá) e confere o SHA-256."""
     if is_verified(dest, remote.sha256):
         return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    with file_lock(dest, log=log):
+        # Outra rodada pode ter baixado enquanto esta esperava a trava.
+        if is_verified(dest, remote.sha256):
+            return dest
+        return _download_locked(remote, dest, log=log)
+
+
+def _download_locked(remote: RemoteFile, dest: Path, *, log: bool) -> Path:
     partial = dest.with_name(dest.name + ".part")
     errors: list[str] = []
     for url in remote.urls:

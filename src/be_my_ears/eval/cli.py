@@ -7,6 +7,7 @@ import importlib.metadata
 import io
 import json
 import platform
+import sys
 import tempfile
 import time
 import warnings
@@ -16,8 +17,9 @@ from pathlib import Path
 
 import pretty_midi
 
+from be_my_ears.download import FetchError
 from be_my_ears.eval import render
-from be_my_ears.eval.candidates import CANDIDATES, TranscriberFactory
+from be_my_ears.eval.candidates import CANDIDATES, Candidate
 from be_my_ears.eval.dataset import RenderedExcerpt, Scenario, build_dataset
 from be_my_ears.eval.excerpt import build_excerpt_midis, notes_of, write_and_reload
 from be_my_ears.eval.fetch import fetch_all
@@ -25,6 +27,7 @@ from be_my_ears.eval.manifest import load_manifest
 from be_my_ears.eval.oracle import OracleTranscriber
 from be_my_ears.eval.runner import evaluate
 from be_my_ears.eval.select import iter_archive_midis, select, to_manifest_entries
+from be_my_ears.models import MissingModelDependency
 from be_my_ears.transcription import Transcriber
 
 DEFAULT_DATA_DIR = Path("data/cache/eval")
@@ -34,17 +37,11 @@ ORACLE = "oracle"
 
 # Transcritores candidatos (M1b, `candidates.py`). A fábrica só recebe o diretório de modelos,
 # para que nenhum candidato veja o gabarito; só o oráculo (abaixo) recebe.
-TRANSCRIBERS: dict[str, TranscriberFactory] = dict(CANDIDATES)
+TRANSCRIBERS: dict[str, Candidate] = dict(CANDIDATES)
 
-# Pacotes dos modelos cujas versões vão no contexto do resultado (SPEC §4).
-MODEL_PACKAGES = (
-    "basic-pitch",
-    "demucs",
-    "librosa",
-    "onnxruntime",
-    "piano-transcription-inference",
-    "torch",
-)
+# Erros esperados de uma rodada (extra `models` ausente, download que falhou): a CLI mostra só a
+# mensagem, sem traceback.
+EXPECTED_ERRORS = (MissingModelDependency, FetchError)
 
 
 def make_transcriber(
@@ -52,13 +49,18 @@ def make_transcriber(
 ) -> Transcriber:
     if name == ORACLE:
         return OracleTranscriber({p: e.reference for e in excerpts for p in e.audio.values()})
-    return TRANSCRIBERS[name](models_dir)
+    return TRANSCRIBERS[name].factory(models_dir)
 
 
-def model_versions() -> dict[str, str]:
-    """Versões instaladas dos pacotes de modelos (os ausentes ficam de fora)."""
+def model_packages(name: str) -> tuple[str, ...]:
+    """Pacotes de modelo que o transcritor `name` usa (o `oracle` não usa nenhum)."""
+    return () if name == ORACLE else TRANSCRIBERS[name].packages
+
+
+def model_versions(packages: Sequence[str]) -> dict[str, str]:
+    """Versões instaladas de `packages` (os ausentes ficam de fora)."""
     versions: dict[str, str] = {}
-    for package in MODEL_PACKAGES:
+    for package in packages:
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
@@ -89,10 +91,12 @@ def _run(args: argparse.Namespace) -> int:
         "manifest_version": str(manifest.version),
         "fluidsynth": render.fluidsynth_version(),
         "python": platform.python_version(),
-        **model_versions(),
+        **model_versions(model_packages(args.transcriber)),
     }
     scenarios = [Scenario(s) for s in args.scenario] if args.scenario else list(Scenario)
-    report = evaluate(transcriber, excerpts, scenarios=scenarios, context=context)
+    report = evaluate(
+        transcriber, excerpts, scenarios=scenarios, context=context, name=args.transcriber
+    )
     print()
     print(report.to_markdown())
     print(f"tempo total: {time.monotonic() - started:.1f} s")
@@ -198,7 +202,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     func: Callable[[argparse.Namespace], int] = args.func
-    return func(args)
+    try:
+        return func(args)
+    except EXPECTED_ERRORS as exc:
+        print(f"bme-eval: erro: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

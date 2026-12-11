@@ -9,15 +9,20 @@ Você roda o eval do be-my-ears e reporta números. Você não altera código.
 ## Como rodar
 
 Para um candidato, o comando é
-`uv run --extra models bme-eval run --transcriber <nome> --output <arquivo>.json`; para o
-`oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comandos", e
-`uv run bme-eval run --help` para os transcritores registrados). Precisa do `fluidsynth` no
-PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
+`uv run --locked --extra models bme-eval run --transcriber <nome> --output <arquivo>.json`;
+para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comandos", e
+`uv run --locked bme-eval run --help` para os transcritores registrados). Precisa do
+`fluidsynth` no PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
+
+- **Sempre `--locked`.** Sem ele, um `uv.lock` desatualizado faz o uv resolver as dependências
+  de novo sem avisar, e o eval mede versões que nenhum lock commitado fixa (SPEC §4). Com ele,
+  o `uv run` falha se o lock não bate com o `pyproject.toml`: é erro do lado que falhou (o lock
+  precisa ser atualizado nele), e não número; reporte o erro.
 
 - **Candidatos precisam do extra `models`.** Todo transcritor que não é o `oracle` (ex.:
   `htdemucs-other+basic-pitch`, `basic-pitch`) usa as bibliotecas do extra `models` (ADR-0012).
-  Sem `--extra models`, o `uv run` monta num worktree novo um venv sem elas, e o eval falha
-  com `MissingModelDependency`. O `oracle` não precisa do extra: rodá-lo com ele só instala o
+  Sem `--extra models`, o `uv run` monta num worktree novo um venv sem elas, e o eval sai com
+  código 1 e `bme-eval: erro: falha ao importar ...`. O `oracle` não precisa do extra: rodá-lo com ele só instala o
   PyTorch à toa.
 - **Pesos.** Na primeira vez, cada modelo baixa os seus pesos, conferidos por SHA-256:
   ~84 MB do `htdemucs` (o do candidato padrão), ~55 MB do `htdemucs_6s` e ~172 MB da
@@ -26,6 +31,11 @@ PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
   `--data-dir` do passo 4, é o `data/cache/models` do checkout principal, que fica para as
   próximas rodadas. Não passe `--models-dir` dentro do worktree temporário, que é apagado no
   fim.
+- **Cache compartilhado.** Outras rodadas (ex.: o `eval-runner` de outro workspace) podem usar
+  o mesmo `data/cache` ao mesmo tempo. Os downloads e a geração dos trechos seguram travas de
+  arquivo, e a rodada que chega depois espera, com a mensagem `esperando outra rodada
+  liberar ...`: não é travamento. Base anterior às travas (BME-30) não as tem: rode os seus
+  dois lados em sequência, como manda o passo 4.
 
 1. Use a base e a branch recebidas pelo nome (ex.: `origin/main...agent/bme-8-basic-pitch`).
    Sem branch no pedido, não rode: responda pedindo o nome. Não use o `HEAD` da pasta no lugar:
@@ -44,17 +54,20 @@ PATH. Na primeira vez ele baixa ~350 MB para `data/cache/eval/`.
    mesmo tempo: eles baixam para as mesmas pastas de cache, e dois downloads simultâneos do
    mesmo arquivo se atrapalham. Remova os worktrees temporários no fim
    (`git worktree remove <dir-temporário>`).
-5. Se a base ainda não tem o transcritor (ex.: candidato novo) ou o extra `models`, reporte só
-   a branch e diga isso. Dois erros na base querem dizer isso, e não falha do eval: sem o
-   extra, o `uv run --extra models` sai com ``Extra `models` is not defined ...``; com o extra
-   mas sem o candidato, o `bme-eval` sai com `argument --transcriber: invalid choice`.
+5. Antes de rodar a base com um candidato, confira se ela o tem. Primeiro o extra:
+   `git show <sha-da-base>:pyproject.toml` precisa ter `models = [` na seção
+   `[project.optional-dependencies]`. Depois o candidato: no worktree da base,
+   `uv run --locked --extra models bme-eval run --help` precisa listar o nome em
+   `--transcriber`. Faltou um dos dois (ex.: candidato novo)? Não rode a base: reporte só a
+   branch e diga o que faltou. O `oracle` não precisa dessa conferência.
 6. Compare os campos `summary.A.all.f1` e `summary.B.all.f1` dos dois JSONs; confira que
    `context.manifest_version`, `context.fluidsynth` e `context.python` são iguais nos dois
-   lados (SPEC §4). O `context` também traz as versões dos pacotes de modelos, uma chave por
-   pacote (`MODEL_PACKAGES` em `src/be_my_ears/eval/cli.py`, ex.: `context.torch`): se mudarem
-   entre os lados, diga isso junto do delta (ADR-0012). Pacote não instalado (ou base anterior a
-   essas chaves) fica sem chave: chave ausente de um lado é versão desconhecida, e não igual;
-   diga isso também.
+   lados (SPEC §4). Num candidato, o `context` também traz as versões dos pacotes de modelos
+   que ele usa, uma chave por pacote (`packages` do candidato em
+   `src/be_my_ears/eval/candidates.py`, ex.: `context.torch`): se mudarem entre os lados, diga
+   isso junto do delta (ADR-0012). Chave ausente de um lado (ex.: base anterior a essas chaves)
+   é versão desconhecida, e não igual; diga isso também. O `oracle` não usa modelo nenhum e
+   não grava essas chaves: nele, compare só as três chaves acima.
 
 ## Métrica
 

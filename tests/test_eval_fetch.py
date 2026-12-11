@@ -3,6 +3,8 @@ import http.client
 import io
 import lzma
 import tarfile
+import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -15,6 +17,11 @@ from be_my_ears.eval import fetch
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def files(directory: Path) -> list[str]:
+    """Arquivos do diretório, sem as travas (que ficam para as próximas rodadas)."""
+    return sorted(p.name for p in directory.iterdir() if not p.name.endswith(dl.LOCK_SUFFIX))
 
 
 def make_tar(members: dict[str, bytes], compression: str = "gz") -> bytes:
@@ -100,7 +107,7 @@ def test_download_falls_back_on_truncated_response(
     dest = tmp_path / "f"
     dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
+    assert files(tmp_path) == ["f"]
 
 
 def test_download_fails_when_no_mirror_matches(
@@ -110,7 +117,7 @@ def test_download_fails_when_no_mirror_matches(
     remote = RemoteFile(("https://mirror/f",), sha(b"y"), 1, "MIT")
     with pytest.raises(dl.FetchError):
         dl.download(remote, tmp_path / "f", log=False)
-    assert list(tmp_path.iterdir()) == []
+    assert files(tmp_path) == []
 
 
 def test_download_stops_when_response_is_larger_than_expected(
@@ -134,7 +141,7 @@ def test_download_stops_when_response_is_larger_than_expected(
     dest = tmp_path / "f"
     dl.download(remote, dest, log=False)
     assert dest.read_bytes() == payload
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["f"]
+    assert files(tmp_path) == ["f"]
     # O espelho grande parou no primeiro bloco, sem baixar o resto.
     assert reads[0] == dl.CHUNK and reads[1] == len(payload)
 
@@ -146,13 +153,51 @@ def test_download_reports_oversized_response(
     remote = RemoteFile(("https://mirror/f",), sha(b"xy"), 2, "MIT")
     with pytest.raises(dl.FetchError, match="maior que"):
         dl.download(remote, tmp_path / "f", log=False)
-    assert list(tmp_path.iterdir()) == []
+    assert files(tmp_path) == []
 
 
 def test_download_rejects_other_schemes(tmp_path: Path) -> None:
     remote = RemoteFile(("file:///etc/passwd",), sha(b"y"), 1, "MIT")
     with pytest.raises(dl.FetchError, match="esquema"):
         dl.download(remote, tmp_path / "f", log=False)
+
+
+def test_download_waits_for_another_run_and_reuses_its_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Duas rodadas no mesmo cache: a segunda espera a trava e não baixa de novo."""
+    payload = b"pesos"
+    calls: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        calls.append(request.full_url)
+        return FakeResponse(payload)
+
+    monkeypatch.setattr(dl.urllib.request, "urlopen", fake_urlopen)
+    remote = RemoteFile(("https://mirror/f",), sha(payload), len(payload), "MIT")
+    dest = tmp_path / "f"
+    done: list[Path] = []
+    with dl.file_lock(dest, log=False):  # a "outra rodada", baixando
+        waiting = threading.Thread(target=lambda: done.append(dl.download(remote, dest)))
+        waiting.start()
+        deadline = time.monotonic() + 5
+        while "esperando" not in capsys.readouterr().out:
+            assert time.monotonic() < deadline, "a segunda rodada não esperou a trava"
+            time.sleep(0.01)
+        assert not done
+        dest.write_bytes(payload)  # a outra rodada termina o download
+    waiting.join(timeout=5)
+    assert done == [dest]
+    assert calls == []
+    assert files(tmp_path) == ["f"]
+
+
+def test_file_lock_is_released_after_an_error(tmp_path: Path) -> None:
+    target = tmp_path / "x"
+    with pytest.raises(RuntimeError), dl.file_lock(target, log=False):
+        raise RuntimeError("falhou")
+    with dl.file_lock(target, log=False):  # não fica presa
+        pass
 
 
 def ar_archive(members: dict[str, bytes]) -> bytes:

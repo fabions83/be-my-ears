@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,19 @@ from be_my_ears.download import RemoteFile
 from be_my_ears.eval.candidates import CANDIDATES, SeparatedTranscriber
 from be_my_ears.notes import Note
 from be_my_ears.transcription import notes_from_events
+
+
+def test_candidate_packages_are_in_the_models_extra() -> None:
+    """Cada pacote que vai no `context` é uma dependência do extra `models` (SPEC §4)."""
+    pyproject = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    extra = {
+        re.split(r"[=<>!~ ;\[]", spec, maxsplit=1)[0].lower()
+        for spec in pyproject["project"]["optional-dependencies"]["models"]
+    }
+    for name, candidate in CANDIDATES.items():
+        assert candidate.packages, name
+        assert set(candidate.packages) <= extra, name
+    assert {"demucs", "torch"} <= set(CANDIDATES["htdemucs-other+basic-pitch"].packages)
 
 
 def test_registry_has_the_six_combinations() -> None:
