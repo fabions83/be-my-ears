@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import http.client
 import io
@@ -213,6 +214,43 @@ def test_file_lock_skips_a_read_only_cache(tmp_path: Path) -> None:
         assert list(cache.iterdir()) == []
     finally:
         cache.chmod(0o700)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root grava em arquivo só de leitura")
+def test_file_lock_fails_when_the_lock_cannot_be_created_in_a_writable_cache(
+    tmp_path: Path,
+) -> None:
+    """Trava de outro usuário numa pasta gravável: erro claro, não proteção desligada."""
+    lock = tmp_path / ("f" + dl.LOCK_SUFFIX)
+    lock.touch()
+    lock.chmod(0o400)
+    try:
+        with pytest.raises(dl.CacheLockError, match="trava"), dl.file_lock(tmp_path / "f"):
+            pass
+    finally:
+        lock.chmod(0o600)
+
+
+def test_file_lock_runs_without_lock_when_flock_is_unsupported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_flock(fd: object, operation: int) -> None:
+        raise OSError(errno.ENOLCK, "sem suporte a trava")
+
+    monkeypatch.setattr(dl.fcntl, "flock", no_flock)
+    ran: list[bool] = []
+    with dl.file_lock(tmp_path / "f", log=False):
+        ran.append(True)
+    assert ran == [True]
+
+
+def test_download_reports_a_folder_it_cannot_create(tmp_path: Path) -> None:
+    blocker = tmp_path / "arquivo"
+    blocker.write_bytes(b"")
+    remote = RemoteFile(("https://mirror/f",), sha(b"y"), 1, "MIT")
+    with pytest.raises(OSError) as info:
+        dl.download(remote, blocker / "sub" / "f", log=False)
+    assert not isinstance(info.value, dl.FetchError)
 
 
 def ar_archive(members: dict[str, bytes]) -> bytes:

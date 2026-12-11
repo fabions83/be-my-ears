@@ -10,15 +10,17 @@ no mesmo `.part` ao mesmo tempo: a segunda espera e encontra o arquivo pronto.
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import http.client
+import os
 import urllib.request
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TextIO
 
 CHUNK = 1 << 20
 USER_AGENT = "be-my-ears"
@@ -62,6 +64,10 @@ def is_verified(path: Path, sha256: str) -> bool:
 LOCK_SUFFIX = ".bme-lock"
 
 
+class CacheLockError(FetchError):
+    """Não deu para criar a trava numa pasta de cache em que dá para gravar."""
+
+
 @contextmanager
 def file_lock(target: Path, *, log: bool = True) -> Generator[None]:
     """Trava exclusiva entre processos para `target`, num arquivo `<target><LOCK_SUFFIX>`.
@@ -69,29 +75,54 @@ def file_lock(target: Path, *, log: bool = True) -> Generator[None]:
     É uma trava do sistema (`flock`): o sistema a solta se o processo morrer, então não sobra
     trava presa depois de uma rodada interrompida. Se outra rodada estiver com ela, espera.
 
-    Num cache só de leitura (ex.: pasta de outro usuário, já completa), não dá para criar a
-    trava; aí segue sem ela: ninguém grava ali, e quem precisar gravar falha no próprio arquivo.
+    Segue sem a trava em dois casos, em que ela não protege nada ou não existe: a pasta é só de
+    leitura (ex.: cache completo de outro usuário; quem precisar gravar falha no próprio
+    arquivo) ou o sistema de arquivos não suporta `flock` (ex.: alguns NFS e FUSE). Numa pasta
+    em que dá para gravar, falhar ao criar a trava é erro (`CacheLockError`), e não um
+    desligamento silencioso da proteção.
     """
-    lock_path = target.with_name(target.name + LOCK_SUFFIX)
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        handle = lock_path.open("a")
-    except OSError:
-        handle = None
+    handle = _open_lock(target)
     if handle is None:
         yield
         return
     with handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            if log:
-                print(f"esperando outra rodada liberar {target}…", flush=True)
-            fcntl.flock(handle, fcntl.LOCK_EX)
+        if not _acquire(handle, target, log=log):
+            yield
+            return
         try:
             yield
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _open_lock(target: Path) -> TextIO | None:
+    lock_path = target.with_name(target.name + LOCK_SUFFIX)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        return lock_path.open("a")
+    except OSError as exc:
+        if target.parent.is_dir() and os.access(target.parent, os.W_OK):
+            raise CacheLockError(f"falha ao criar a trava {lock_path}: {exc}") from exc
+        return None  # pasta só de leitura
+
+
+def _acquire(handle: TextIO, target: Path, *, log: bool) -> bool:
+    """Pega a trava, esperando se preciso; `False` se o sistema de arquivos não tem `flock`."""
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        if log:
+            print(f"esperando outra rodada liberar {target}…", flush=True)
+        fcntl.flock(handle, fcntl.LOCK_EX)
+    except OSError as exc:
+        if exc.errno not in _NO_LOCK_SUPPORT:
+            raise
+        return False
+    return True
+
+
+# `flock` sem suporte no sistema de arquivos.
+_NO_LOCK_SUPPORT = {errno.ENOLCK, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EINVAL}
 
 
 def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
@@ -106,6 +137,7 @@ def download(remote: RemoteFile, dest: Path, *, log: bool = True) -> Path:
 
 
 def _download_locked(remote: RemoteFile, dest: Path, *, log: bool) -> Path:
+    dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".part")
     errors: list[str] = []
     for url in remote.urls:
