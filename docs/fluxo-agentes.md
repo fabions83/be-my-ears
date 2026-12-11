@@ -4,7 +4,7 @@ A sessão principal é a que conversa com o humano. Leia este arquivo **antes de
 issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue até o PR é do
 `implementer` e está em `.claude/agents/implementer.md`; os avisos no Slack, em
 `docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0011,
-ADR-0014 e ADR-0015.
+ADR-0014, ADR-0015 e ADR-0017.
 
 ## Delegar
 
@@ -16,14 +16,19 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
    principal **delega ao agente `implementer`** e não implementa ela mesma: repassa a
    referência da issue e as restrições que o humano deu, sem plano próprio. No fim, relata ao
    humano o link do PR e o resumo das revisões.
-2. Se a sessão está na `main` ou com `HEAD` destacado (`git branch --show-current` imprime
-   `main` ou nada), não delegue: peça ao humano que abra um workspace do Orca para a issue e
-   delegue de lá.
-3. Antes de delegar, confira as instruções (veja "Instruções em dia", abaixo).
+2. Confira a branch com `git branch --show-current`. Se a sessão está na `main`, com `HEAD`
+   destacado (a saída é vazia) ou numa branch que não é a da issue, não delegue: peça ao
+   humano que abra um workspace do Orca para a issue e delegue de lá. A branch é a da issue
+   quando o nome, sem diferenciar maiúsculas, começa com `bme-<n>` ou tem `/bme-<n>`, nos
+   dois casos seguido de `-` ou do fim do nome (a mesma regra do `implementer.md`, "Durante";
+   ADR-0017).
+3. Antes de delegar, confira as instruções e a pasta (veja "Instruções em dia", abaixo).
 4. Chame o `implementer` **sem** `isolation`: ele trabalha na pasta da sessão, na branch do
    workspace, e as mudanças aparecem no painel de git do Orca. Um `implementer` por
    workspace: enquanto ele trabalha, a sessão não delega outra issue ali nem mexe na pasta
-   (arquivos, branch, `HEAD`).
+   (arquivos, branch, `HEAD`). O humano também não deve rodar `/code-review` nem
+   `/security-review` nessa sessão enquanto isso: o hook grava a revisão para o commit em que
+   o agente está (veja "Revisões e PR").
 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
@@ -43,13 +48,28 @@ git merge-base --is-ancestor origin/main HEAD
 ```
 
 Saída 0: segue. Qualquer outra: não mexe no workspace e avisa o humano antes de delegar (ele
-decide se atualiza a branch ou abre outro workspace). Depois que ele atualizar, rode a
+decide se atualiza a branch ou abre outro workspace).
+
+Confira também que a pasta não tem mudança esquecida: `git status --porcelain` precisa vir
+vazio. Se não vier, não mexa nela e avise o humano antes de delegar, com a lista: ele decide
+se commita, descarta ou mantém. Se ele mandar manter, repasse isso ao `implementer` como
+restrição, dizendo quais arquivos são, para que ele não pare por causa deles. Depois que ele atualizar, rode a
 checagem de novo e veja o que mudou (`git diff --name-only <HEAD anterior> HEAD`): se mudou
 `CLAUDE.md` ou `.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou
 a versão antiga; se mudou `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
 
-A checagem vale antes de delegar, não na retomada: atualizar a branch de um agente parado
-mudaria o `HEAD` que ele espera encontrar nos dados de retomada.
+Na retomada, a checagem é outra: atualizar a branch de um agente parado mudaria o `HEAD` que
+ele espera encontrar nos dados de retomada. Antes de retomar, a sessão roda `git fetch origin`
+e confere se a `origin/main` mudou alguma instrução que a branch ainda não tem:
+
+```sh
+git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md docs/avisos-slack.md
+```
+
+Saída vazia: retoma. Com arquivos: avisa o humano, com a lista, antes de retomar. Ele decide
+se retoma assim mesmo, com as instruções da branch, ou se atualiza a branch antes (merge da
+`origin/main`, nunca rebase, que pediria force push). Se ele atualizar, a sessão confere o que
+mudou como acima e passa ao agente o SHA novo (veja "Retomar").
 
 ## Retomar
 
@@ -60,6 +80,11 @@ A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `im
   com a resposta e os dados de retomada.
 
 Nos dois casos, o agente trabalha na mesma pasta, a do workspace.
+
+Se o humano atualizou a branch enquanto o agente estava parado (ex.: merge da `origin/main`),
+diga isso na retomada e passe o SHA novo (`git rev-parse HEAD`) no lugar do recebido: os
+commits até ele, o de merge inclusive, passam a contar como conhecidos. Sem isso, o agente vê
+um commit que não reconhece e para de novo.
 
 Uma pergunta sem a linha `Dados de retomada:` também segue este caminho: veja "Parada sem PR
 nem pergunta", abaixo.
@@ -93,7 +118,7 @@ humano (ADR-0015).
 O `implementer` chama o `code-reviewer` e o `eval-runner` com a ferramenta `Agent`. Se ela
 faltar ou a chamada falhar, ele pede à sessão principal, que atende sozinha e depois o retoma:
 chame o subagente com a mesma base e branch, pelo nome (ex.:
-"revise origin/main...agent/bme-7-eval-sintetico"), sem o raciocínio de quem implementou, e
+"revise origin/main...bme-7-eval-sintetico"), sem o raciocínio de quem implementou, e
 devolva o resultado ao `implementer`.
 
 ## Revisões e PR (o que a sessão principal precisa saber)
@@ -105,3 +130,13 @@ devolva o resultado ao `implementer`.
   pede que o agente continue (veja "Parada sem PR nem pergunta"). É **trava de
   processo, não barreira de segurança**: o controle real é a aprovação humana do PR na `main`
   protegida. A revisão do `code-reviewer` o humano confere pelo resumo no corpo do PR.
+- O hook e as definições dos agentes (inclusive a do `code-reviewer`) vêm da pasta do
+  workspace, ou seja, da própria branch em trabalho (ADR-0014). Num PR que mexe em
+  `.claude/` ou no `CLAUDE.md`, o agente e as revisões rodaram com a versão da branch: o
+  humano deve ler essa parte do diff com atenção, antes do resto. O `implementer` avisa isso
+  na seção "Como revisar" do corpo do PR (ADR-0017).
+- O hook grava a revisão do `/code-review` ou do `/security-review` que o humano digitar na
+  sessão para o `HEAD` da pasta, que é o commit do agente. Se ele rodar um desses skills
+  enquanto o agente trabalha, a revisão conta para aquele commit como se o agente a tivesse
+  rodado. É um limite aceito (ADR-0017): a revisão rodou de fato naquele commit, e o corpo do
+  PR ainda precisa resumir os achados.

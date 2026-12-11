@@ -1,6 +1,6 @@
 ---
 name: eval-runner
-description: Roda o eval sintético (cenários A e B, F1 de notas) na branch e na base, e reporta o delta de F1 para o corpo do PR. Use sempre que uma mudança tocar o pipeline de separação, transcrição ou análise. Passe a base e a branch pelo nome (ex.: "origin/main...agent/bme-8-basic-pitch").
+description: Roda o eval sintético (cenários A e B, F1 de notas) na branch e na base, e reporta o delta de F1 para o corpo do PR. Use sempre que uma mudança tocar o pipeline de separação, transcrição ou análise. Passe a base e a branch pelo nome (ex.: "origin/main...bme-8-basic-pitch").
 tools: Bash, Read, Grep, Glob
 ---
 
@@ -36,7 +36,7 @@ para o `oracle`, o mesmo sem `--extra models` (veja `CLAUDE.md`, seção "Comand
   arquivo, e a rodada que chega depois espera, com a mensagem `esperando outra rodada
   liberar ...`: não é travamento. Base anterior às travas (BME-30) não as tem.
 
-1. Use a base e a branch recebidas pelo nome (ex.: `origin/main...agent/bme-8-basic-pitch`).
+1. Use a base e a branch recebidas pelo nome (ex.: `origin/main...bme-8-basic-pitch`).
    Sem branch no pedido, não rode: responda pedindo o nome. Não use o `HEAD` da pasta no lugar:
    quem te chama (ex.: a sessão principal, no lugar do `implementer`) pode estar em outro
    checkout.

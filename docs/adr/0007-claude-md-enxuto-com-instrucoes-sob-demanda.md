@@ -1,7 +1,8 @@
 # ADR-0007: `CLAUDE.md` enxuto, com as regras do fluxo lidas sob demanda
 
 - **Status:** aceita (decisão 3 completada, `AGENT_PATHS` explicado e duas regras de volta
-  ao `CLAUDE.md` pela ADR-0010; "Checkout em dia" virou "Instruções em dia" pela ADR-0014)
+  ao `CLAUDE.md` pela ADR-0010; "Checkout em dia" virou "Instruções em dia", e o `isolation`
+  saiu, pela ADR-0014)
 - **Data:** 2026-12-08
 - **Issue:** BME-18
 
@@ -22,7 +23,8 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
      revisões, limite de rodadas, PR), lido por quem implementa.
    - `docs/fluxo-agentes.md`: o que a sessão principal faz ao delegar e retomar (checkout em
      dia, `isolation`, dados de retomada, `SendMessage`, liberar worktree), lido antes de
-     delegar e antes de retomar.
+     delegar e antes de retomar. (Desde a ADR-0014: "Instruções em dia" no lugar do checkout
+     em dia, chamada sem `isolation` e nada de liberar worktree.)
    - `docs/avisos-slack.md`: as regras de aviso comuns a todos os agentes (canal, heredoc com
      `'EOF'`, segredo no Keychain, conector só para leitura), lido antes de avisar ou de ler
      uma resposta. Os momentos de aviso de cada agente ficam na definição dele.
@@ -31,6 +33,8 @@ avisos no Slack (cerca de 40), que interessam a um agente de cada vez e só em c
    descritas nas Consequências: a sessão principal relê os docs do fluxo depois de um
    fast-forward que os muda; as definições dos agentes, o `CLAUDE.md` e os hooks são lidos do
    checkout dela; e o `code-reviewer` lê `docs/avisos-slack.md` na versão de `origin/main`.
+   (Desde a ADR-0014, a ADR-0008 foi substituída, e esse checkout é a pasta do workspace do
+   Orca, na branch da issue.)
 
 ## Alternativas consideradas
 
