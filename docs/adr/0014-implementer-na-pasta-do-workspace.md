@@ -36,11 +36,11 @@ mínimo de regras novas.
    retomada. Substitui a decisão 4 da ADR-0006 e o ponteiro para "Checkout em dia" da
    ADR-0007.
 3. **Branch.** O `implementer` usa a branch do workspace, sem criar outra; se ela não tem o
-   `bme-<n>` da issue no nome, ele para e pergunta (pode ser o checkout principal ou outra
-   tarefa), e o `code-reviewer` acha a issue pelo nome. Faz push com `-u`, porque a branch
-   pode não ter upstream. Nem o hook
-   `review_gate.py` nem o PR exigem o prefixo `agent/`: o hook só confere que há uma branch
-   (não `HEAD` destacado) e que a versão publicada está no commit revisado.
+   `bme-<n>` da issue no nome (seguido de `-` ou do fim do nome), ele para e pergunta (pode
+   ser o checkout principal ou outra tarefa), e o `code-reviewer` acha a issue pelo nome. Faz
+   push com `-u`, porque a branch pode não ter upstream. Nem o hook `review_gate.py` nem o PR
+   exigem o prefixo `agent/`: o hook só confere que há uma branch (não `HEAD` destacado) e
+   que a versão publicada está no commit revisado.
 4. **Retomada.** Continuando com `SendMessage` ou chamando um `implementer` novo com os dados
    de retomada, o agente trabalha na mesma pasta, a do workspace. Saem as regras de liberar o
    worktree antigo (`git worktree remove`, as "três condições") e a pasta dos dados de

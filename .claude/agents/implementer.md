@@ -128,8 +128,9 @@ ferramentas de leitura do conector do Slack, e só no `#bme-agentes`; nunca post
 
 - Branch: trabalhe na pasta da sessão, na branch do workspace do Orca, sem criar outra
   (ADR-0014). Se a pasta estiver na `main`, com `HEAD` destacado ou numa branch sem o
-  `bme-<n>` da issue no nome, pare e pergunte: pode ser o checkout principal, que fica só
-  para conversa, ou a branch de outra tarefa.
+  `bme-<n>` da issue no nome, seguido de `-` ou do fim do nome (na BME-2, `bme-29-...` não
+  vale), pare e pergunte: pode ser o checkout principal, que fica só para conversa, ou a
+  branch de outra tarefa.
 - Commits pequenos. Commite como `fabions83-agent` com o e-mail noreply configurado no repo
   local (`git config user.name` / `git config user.email`). Nunca use outra identidade.
 - Escreva testes junto com o código. Antes de cada commit: `uv run ruff check .`,
