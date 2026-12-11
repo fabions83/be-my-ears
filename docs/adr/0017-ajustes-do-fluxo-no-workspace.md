@@ -40,12 +40,15 @@ PR dela (BME-29) passaram do limite de rodadas, e alguns achados ficaram para a 
 3. **Antes de delegar.** Além da `main` e do `HEAD` destacado, a sessão principal não delega
    numa branch que não é a da issue (decisão 1). E confere que `git status --porcelain` vem
    vazio: se não vier, avisa o humano, que decide se commita, descarta ou mantém; o que ele
-   mandar manter vai ao `implementer` como restrição, com os arquivos listados.
+   mandar manter vai ao `implementer` como restrição, com os arquivos listados, e para ele
+   esses arquivos contam como conhecidos: não para por eles, nem os commita ou descarta.
 4. **Antes de retomar.** A sessão principal roda `git fetch origin` e
    `git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md
-   docs/avisos-slack.md`. Com arquivos na saída, avisa o humano antes de retomar; ele decide
-   se retoma com as instruções da branch ou se atualiza a branch antes, por merge (rebase
-   pediria force push).
+   docs/avisos-slack.md scripts/notify_slack.py`. Com arquivos na saída, avisa o humano
+   antes de retomar; ele decide se retoma com as instruções da branch ou se atualiza a branch
+   antes, por merge (rebase pediria force push). Se o merge mudou `CLAUDE.md` ou `.claude/`,
+   a sessão e o agente parado já carregaram a versão antiga: o humano reinicia a sessão, e
+   ela retoma com um `implementer` novo, e não com `SendMessage`.
 5. **Atualização da branch pelo humano.** Se o humano atualizou a branch com o agente parado,
    a sessão principal diz isso na retomada e passa o SHA novo: os commits até ele, o de merge
    inclusive, contam como conhecidos para o `implementer`.

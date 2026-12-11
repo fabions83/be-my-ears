@@ -48,32 +48,37 @@ git merge-base --is-ancestor origin/main HEAD
 ```
 
 Saída 0: segue. Qualquer outra: não mexe no workspace e avisa o humano antes de delegar (ele
-decide se atualiza a branch ou abre outro workspace).
+decide se atualiza a branch ou abre outro workspace). Depois que o humano atualizar, rode a
+checagem de novo e veja o que mudou (`git diff --name-only <HEAD anterior> HEAD`): se mudou
+`CLAUDE.md` ou `.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou
+a versão antiga; se mudou `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
 
 Confira também que a pasta não tem mudança esquecida: `git status --porcelain` precisa vir
 vazio. Se não vier, não mexa nela e avise o humano antes de delegar, com a lista: ele decide
 se commita, descarta ou mantém. Se ele mandar manter, repasse isso ao `implementer` como
-restrição, dizendo quais arquivos são, para que ele não pare por causa deles. Depois que ele atualizar, rode a
-checagem de novo e veja o que mudou (`git diff --name-only <HEAD anterior> HEAD`): se mudou
-`CLAUDE.md` ou `.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou
-a versão antiga; se mudou `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
+restrição, dizendo quais arquivos são: para o agente, eles passam a contar como conhecidos.
+
+### Antes de retomar
 
 Na retomada, a checagem é outra: atualizar a branch de um agente parado mudaria o `HEAD` que
 ele espera encontrar nos dados de retomada. Antes de retomar, a sessão roda `git fetch origin`
 e confere se a `origin/main` mudou alguma instrução que a branch ainda não tem:
 
 ```sh
-git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md docs/avisos-slack.md
+git diff --name-only HEAD...origin/main -- CLAUDE.md .claude docs/fluxo-agentes.md docs/avisos-slack.md scripts/notify_slack.py
 ```
 
 Saída vazia: retoma. Com arquivos: avisa o humano, com a lista, antes de retomar. Ele decide
 se retoma assim mesmo, com as instruções da branch, ou se atualiza a branch antes (merge da
-`origin/main`, nunca rebase, que pediria force push). Se ele atualizar, a sessão confere o que
-mudou como acima e passa ao agente o SHA novo (veja "Retomar").
+`origin/main`, nunca rebase, que pediria force push). Se ele atualizar, a sessão passa ao
+agente o SHA novo (veja "Retomar"). Se o merge mudou `CLAUDE.md` ou `.claude/`, a sessão e o
+agente parado continuam com a versão que já carregaram: o humano reinicia a sessão, e ela
+retoma com um `implementer` novo, com os dados de retomada, e não com `SendMessage`.
 
 ## Retomar
 
-A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `implementer`:
+A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `implementer`,
+depois da checagem de "Antes de retomar" (em "Instruções em dia", acima):
 
 - De preferência, continua o mesmo agente com `SendMessage`: ele segue com o mesmo contexto.
 - Se não der (ex.: a sessão foi reiniciada), chama o `implementer` de novo, sem `isolation`,
