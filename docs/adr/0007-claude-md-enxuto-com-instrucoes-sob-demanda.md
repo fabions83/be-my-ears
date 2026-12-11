@@ -1,7 +1,7 @@
 # ADR-0007: `CLAUDE.md` enxuto, com as regras do fluxo lidas sob demanda
 
 - **Status:** aceita (decisão 3 completada, `AGENT_PATHS` explicado e duas regras de volta
-  ao `CLAUDE.md` pela ADR-0010)
+  ao `CLAUDE.md` pela ADR-0010; "Checkout em dia" virou "Instruções em dia" pela ADR-0014)
 - **Data:** 2026-12-08
 - **Issue:** BME-18
 

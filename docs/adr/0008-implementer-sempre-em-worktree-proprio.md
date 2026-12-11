@@ -1,6 +1,6 @@
 # ADR-0008: `implementer` sempre num worktree próprio (`isolation: "worktree"`)
 
-- **Status:** aceita
+- **Status:** substituída pela ADR-0014
 - **Data:** 2026-12-08
 - **Issue:** BME-17 (decisão do humano, opção A), aplicada na BME-18
 

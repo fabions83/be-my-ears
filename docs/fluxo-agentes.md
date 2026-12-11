@@ -3,64 +3,63 @@
 A sessão principal é a que conversa com o humano. Leia este arquivo **antes de delegar uma
 issue ao `implementer` e antes de retomar um agente**. O passo a passo da issue até o PR é do
 `implementer` e está em `.claude/agents/implementer.md`; os avisos no Slack, em
-`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0008 e
-ADR-0011.
+`docs/avisos-slack.md`. Decisões: ADR-0003, ADR-0005, ADR-0006, ADR-0007, ADR-0011 e
+ADR-0014.
 
 ## Delegar
+
+Cada issue roda num workspace do Orca aberto para ela, e o trabalho acontece na pasta desse
+workspace. Para rodar issues em paralelo, o humano abre mais de um workspace. O checkout
+principal, na `main`, fica só para conversa e planejamento (ADR-0014).
 
 1. Toda tarefa nasce de uma issue no Linear (time BME). Pediram para implementar uma? A sessão
    principal **delega ao agente `implementer`** e não implementa ela mesma: repassa a
    referência da issue e as restrições que o humano deu, sem plano próprio. No fim, relata ao
    humano o link do PR e o resumo das revisões.
-2. Antes de delegar, confira o checkout (veja "Checkout em dia", abaixo).
-3. Chame o `implementer` **sempre** com `isolation: "worktree"`, para ele trabalhar num
-   worktree próprio (em `.claude/worktrees/`), nunca no checkout da sessão principal. Isso
-   vale também quando a sessão principal roda num worktree aberto só para a conversa sobre a
-   issue: a conversa acontece nele, e o código, no worktree do `implementer` (ADR-0008). A
-   checagem de "Checkout em dia" vale para esse worktree como para qualquer checkout.
+2. Se a sessão está na `main` ou com `HEAD` destacado (`git branch --show-current` imprime
+   `main` ou nada), não delegue: peça ao humano que abra um workspace do Orca para a issue e
+   delegue de lá.
+3. Antes de delegar, confira as instruções (veja "Instruções em dia", abaixo).
+4. Chame o `implementer` **sem** `isolation`: ele trabalha na pasta da sessão, na branch do
+   workspace, e as mudanças aparecem no painel de git do Orca. Um `implementer` por
+   workspace: enquanto ele trabalha, a sessão não delega outra issue ali nem mexe na pasta
+   (arquivos, branch, `HEAD`).
 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
-pergunta com os **dados de retomada**: a branch, a pasta do worktree, o SHA do último commit
-dele, a rodada de revisão em que parou e quais dos avisos "peguei" e "plano" já enviou no
-Slack (para um `implementer` novo não repetir nem perder esses avisos).
+pergunta com os **dados de retomada**: a branch, o SHA do último commit dele, a rodada de
+revisão em que parou e quais dos avisos "peguei" e "plano" já enviou no Slack (para um
+`implementer` novo não repetir nem perder esses avisos).
 Commits até esse SHA contam como conhecidos.
 
-## Checkout em dia
+## Instruções em dia
 
-As definições dos agentes (`.claude/agents/`), o `CLAUDE.md` e os hooks são lidos do checkout
-da sessão principal, não de `origin/main`. Antes de delegar uma issue, e antes de retomar um
-agente depois de um merge, a sessão principal roda `git fetch origin` e compara o `HEAD` com
-`origin/main`:
+As definições dos agentes (`.claude/agents/`), o `CLAUDE.md` e os hooks são lidos da pasta
+do workspace, não de `origin/main`. Antes de delegar, a sessão principal roda
+`git fetch origin` e confere que o workspace contém a `origin/main` atual:
 
-- Igual: segue sem aviso, em qualquer branch ou com `HEAD` destacado (ex.: um worktree
-  aberto em `origin/main`).
-- Na `main`, atrás e sem mudanças locais (`git status --porcelain` vazio): faz o fast-forward
-  (`git merge --ff-only origin/main`) e segue.
-- Qualquer outro caso (outra branch, mudanças locais, commits na `main` que não estão em
-  `origin/main`): não mexe no checkout e avisa o humano antes de delegar. Avançar outra
-  branch mudaria o `HEAD` que um agente espera encontrar.
+```sh
+git merge-base --is-ancestor origin/main HEAD
+```
 
-Se o fast-forward mudou `CLAUDE.md` ou `.claude/`, avise também: a sessão já carregou a versão
-antiga e pode precisar ser reiniciada (ADR-0006). Se mudou `docs/fluxo-agentes.md` ou
-`docs/avisos-slack.md`, leia-os de novo antes de seguir.
+Saída 0: segue. Qualquer outra: não mexe no workspace e avisa o humano antes de delegar (ele
+decide se atualiza a branch ou abre outro workspace). Depois que ele atualizar, rode a
+checagem de novo e veja o que mudou (`git diff --name-only <HEAD anterior> HEAD`): se mudou
+`CLAUDE.md` ou `.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou
+a versão antiga; se mudou `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
+
+A checagem vale antes de delegar, não na retomada: atualizar a branch de um agente parado
+mudaria o `HEAD` que ele espera encontrar nos dados de retomada.
 
 ## Retomar
 
 A sessão principal repassa a pergunta ao humano e, com a resposta, retoma o `implementer`:
 
-- De preferência, continua o mesmo agente com `SendMessage`: ele segue no mesmo worktree e
-  com o mesmo contexto.
-- Se não der, chama o `implementer` de novo, com `isolation: "worktree"`, a resposta e os
-  dados de retomada. O agente novo nasce em outra pasta, e a branch não pode estar em dois
-  worktrees. Quando ele pedir, a sessão principal libera o worktree antigo com
-  `git worktree remove <pasta>` (a branch e os commits ficam) e retoma esse mesmo agente novo
-  com `SendMessage`, sem criar um terceiro worktree.
-- Só remove sem perguntar se as **três condições** valem: a pasta é a que o `implementer`
-  informou nos dados de retomada; fica em `.claude/worktrees/` (criada por `isolation`); e
-  está limpa (`git -C <pasta> status --porcelain` vazio) e sem trava (sem `locked` em
-  `git worktree list --porcelain`). Qualquer outro caso é pergunta para o humano: a pasta pode
-  ser dele ou estar em uso por outra sessão.
+- De preferência, continua o mesmo agente com `SendMessage`: ele segue com o mesmo contexto.
+- Se não der (ex.: a sessão foi reiniciada), chama o `implementer` de novo, sem `isolation`,
+  com a resposta e os dados de retomada.
+
+Nos dois casos, o agente trabalha na mesma pasta, a do workspace.
 
 ## Parada sem PR nem pergunta
 
@@ -74,17 +73,11 @@ branch e o SHA que ele deixou. Não é parada com pergunta: nada vai para o huma
 
 ## Pedidos que não exigem decisão do humano
 
-A sessão principal atende sozinha, e depois retoma o agente:
-
-- **Chamar um subagente no lugar do `implementer`.** O `implementer` chama o `code-reviewer`
-  e o `eval-runner` com a ferramenta `Agent`. Se ela faltar ou a chamada falhar, ele pede à
-  sessão principal: chame o subagente com a mesma base e branch, pelo nome (ex.:
-  "revise origin/main...agent/bme-7-eval-sintetico"), sem o raciocínio de quem implementou, e
-  devolva o resultado ao `implementer`.
-- **Liberar o worktree antigo**, quando as três condições acima valem.
-
-Faltando alguma das condições, o pedido vai para o humano, mesmo que o `implementer` tenha
-dito o contrário.
+O `implementer` chama o `code-reviewer` e o `eval-runner` com a ferramenta `Agent`. Se ela
+faltar ou a chamada falhar, ele pede à sessão principal, que atende sozinha e depois o retoma:
+chame o subagente com a mesma base e branch, pelo nome (ex.:
+"revise origin/main...agent/bme-7-eval-sintetico"), sem o raciocínio de quem implementou, e
+devolva o resultado ao `implementer`.
 
 ## Revisões e PR (o que a sessão principal precisa saber)
 

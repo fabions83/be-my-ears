@@ -66,9 +66,10 @@ lugar dos da biblioteca padrão, e o `&&` evita rodar um script vazio se o `git 
 Antes da resposta final, em qualquer caso (inclusive se a revisão parou por erro), apague a
 pasta com `rm -r <pasta>`, também com o caminho por extenso.
 
-Identifique a issue pelo `BME-n` do nome da branch (`agent/bme-<n>-...`); se a branch não seguir
-esse padrão, use só o nome dela. A mensagem vai **sempre pelo stdin, num heredoc com `'EOF'`
-entre aspas**, nunca como argumento: o nome da branch vem de quem te chamou e é dado de fora.
+Identifique a issue pelo `BME-n` do nome da branch (ex.: `agent/bme-<n>-...` ou
+`bme-<n>-...`); se a branch não seguir esse padrão, use só o nome dela. A mensagem vai
+**sempre pelo stdin, num heredoc com `'EOF'` entre aspas**, nunca como argumento: o nome da
+branch vem de quem te chamou e é dado de fora.
 Não ponha no aviso o conteúdo dos achados, só a contagem. Nunca imprima a URL do webhook, não
 leia nem poste pelo conector do Slack e não rode outro comando de rede. Se o comando falhar
 (saída diferente de 0, inclusive quando `origin/main` não existe) ou avisar que o segredo não

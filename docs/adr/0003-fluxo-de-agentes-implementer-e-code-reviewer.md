@@ -2,7 +2,8 @@
 
 - **Status:** aceita (avisos no Slack substituídos pela ADR-0004; foco das revisões definido
   e frase sobre a ordem delas substituída pela ADR-0005; retomada detalhada pela ADR-0006;
-  regras do fluxo movidas do `CLAUDE.md` pela ADR-0007)
+  regras do fluxo movidas do `CLAUDE.md` pela ADR-0007; retomada na pasta do workspace, sem a
+  pasta nos dados de retomada, pela ADR-0014)
 - **Data:** 2026-12-08
 - **Issue:** BME-11 (decisão tomada na BME-10)
 
