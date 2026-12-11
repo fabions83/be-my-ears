@@ -517,6 +517,25 @@ def test_branch_target_does_not_count_when_a_same_name_tag_is_elsewhere(code_rep
     assert gate(code_repo, PR).returncode == 2
 
 
+def test_gate_reads_branch_name_even_with_a_same_name_tag(code_repo: Path) -> None:
+    # Com uma tag `feature`, `symbolic-ref --short` daria `heads/feature` e o gate olharia
+    # `origin/heads/feature`, que não existe, deixando passar a branch publicada atrasada.
+    review_all(code_repo)
+    run_git(code_repo, "tag", "feature", "HEAD")
+    run_git(code_repo, "update-ref", "refs/remotes/origin/feature", "main")
+    result = gate(code_repo, PR)
+    assert result.returncode == 2
+    assert "refs/remotes/origin/feature está em" in result.stderr
+
+
+def test_detached_head_is_blocked(code_repo: Path) -> None:
+    review_all(code_repo)
+    run_git(code_repo, "checkout", "-q", "--detach")
+    result = gate(code_repo, PR)
+    assert result.returncode == 2
+    assert "HEAD destacado" in result.stderr
+
+
 def test_review_with_level_and_flags_is_recorded(code_repo: Path) -> None:
     record(code_repo, "code-review", "high --max-findings 5 --fix")
     record(code_repo, "security-review")
@@ -583,6 +602,22 @@ def blocks(result: subprocess.CompletedProcess[str]) -> bool:
         f"Como no {PR_LINK}, nada encontrado.",
         "+de correção. Escreva os dados com as palavras Dados de retomada",
         "PR: sem link",
+        # Sem os dois-pontos, não é a linha que o implementer.md pede.
+        "## DADOS DE RETOMADA\n- branch x",
+        "Dados de retomada sem dois-pontos",
+        # Linhas de diff citadas num relatório (contexto e removida).
+        " Dados de retomada: branch x, SHA abc.",
+        f"-PR: {PR_LINK}",
+        f"--- PR: {PR_LINK}",
+        f" - PR: {PR_LINK}",
+        "-Dados de retomada: nenhum",
+        f"+ PR: {PR_LINK}",
+        f"+PR: {PR_LINK}",
+        "-  Dados de retomada: x",
+        f"-\tPR: {PR_LINK}",
+        "-\tDados de retomada: x",
+        "PR: https://github.com/dono/repo/pull/3abc",
+        "PR: https://github.com/dono/repo/pull/3/files",
     ],
 )
 def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: str) -> None:
@@ -602,7 +637,17 @@ def test_implementer_stopping_without_marker_line_is_asked_to_continue(message: 
         "`Dados de retomada: nenhum, ainda fora da branch`",
         f"1. PR: {PR_LINK}",
         "Pergunta: A ou B?\n\nDados de retomada: branch agent/bme-1-x, SHA abc123.",
-        "## DADOS DE RETOMADA\n- branch x",
+        "## DADOS DE RETOMADA: branch x",
+        "**Dados de retomada:** branch x",
+        "Dados de retomada : branch x",
+        f"> PR: {PR_LINK}",
+        f"PR aberto: {PR_LINK}",
+        f"PR #12: {PR_LINK}",
+        f"Link do PR: {PR_LINK}",
+        f"**Link do PR:** {PR_LINK}",
+        f"### 1. PR: {PR_LINK}",
+        "## - Dados de retomada: x",
+        f"* PR: {PR_LINK}",
     ],
 )
 def test_implementer_with_marker_line_may_stop(message: str) -> None:
@@ -637,7 +682,20 @@ def test_marker_line_does_not_spend_the_counter(repo: Path) -> None:
     assert not (Path(run_git(repo, "rev-parse", "--absolute-git-dir")) / "be-my-ears").exists()
 
 
-@pytest.mark.parametrize("agent_id", ["../fora", "a/b", "", "x" * 200])
+def test_stop_on_purpose_resets_the_counter_for_the_next_turn(repo: Path) -> None:
+    # Retomada com SendMessage no mesmo commit (mesmo agent_id): a conta recomeça.
+    report = "## Code Review\n\nNada encontrado."
+    assert [blocks(stop(report, agent_id="a1", cwd=repo)) for _ in range(4)] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert not blocks(stop("Dados de retomada: branch x, SHA abc.", agent_id="a1", cwd=repo))
+    assert blocks(stop(report, agent_id="a1", active=True, cwd=repo))
+
+
+@pytest.mark.parametrize("agent_id", ["../fora", "a/b", "", "x" * 200, "a1\n", "aé"])
 def test_invalid_agent_id_falls_back_to_stop_hook_active(repo: Path, agent_id: str) -> None:
     assert blocks(stop("relatório", agent_id=agent_id, cwd=repo))
     assert not blocks(stop("relatório", agent_id=agent_id, active=True, cwd=repo))

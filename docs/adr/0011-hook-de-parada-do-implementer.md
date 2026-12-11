@@ -1,6 +1,7 @@
 # ADR-0011: Hook de parada do `implementer` e retomada sem perguntar
 
-- **Status:** aceita
+- **Status:** aceita (linha de parada, contador e retomada sem perguntar ajustados pela
+  ADR-0015)
 - **Data:** 2026-12-09
 - **Issue:** BME-21
 
@@ -34,11 +35,12 @@ como instrução.
    `<git-common-dir>/be-my-ears/stops/<agent_id>/<sha do HEAD>`, e pede no máximo três vezes
    no mesmo `HEAD`; depois deixa encerrar. A conta recomeça a cada commit novo (ex.: rodada de
    correção), inclusive depois de uma retomada com `SendMessage`, que mantém o `agent_id`. Os
-   arquivos se acumulam ali, como os marcadores das revisões. Um pedido só não bastaria: o `stop_hook_active` fica verdadeiro depois do
-   primeiro, e o agente pode parar de novo depois do `/code-review`. Sem `agent_id` válido ou
-   fora de um repositório, vale o `stop_hook_active` (um pedido só). Sem
-   `last_assistant_message`, ou com erro no hook, ele deixa encerrar (falha aberta), ao
-   contrário do `gate`, que falha fechado: prender o agente é pior que uma parada a mais.
+   arquivos se acumulam ali, como os marcadores das revisões. Um pedido só não bastaria: o
+   `stop_hook_active` fica verdadeiro depois do primeiro, e o agente pode parar de novo depois
+   do `/code-review`. Sem `agent_id` válido ou fora de um repositório, vale o
+   `stop_hook_active` (um pedido só). Sem `last_assistant_message`, ou com erro no hook, ele
+   deixa encerrar (falha aberta), ao contrário do `gate`, que falha fechado: prender o agente
+   é pior que uma parada a mais.
 3. **Retomada prevista (opção C, como reserva).** Se o `implementer` ainda encerrar sem PR e
    sem pergunta, a sessão principal o retoma com `SendMessage`, sem perguntar ao humano
    (`docs/fluxo-agentes.md`, "Parada sem PR nem pergunta").
@@ -51,11 +53,12 @@ o nome da branch atual como alvo (ex.: `/code-review agent/bme-21-...`). Antes, 
 sem alvo contava, e rodar o skill com a branch como alvo, que é natural para o agente, deixava
 o gate bloqueando o PR sem motivo. A revisão com a branch como alvo conta quando o `HEAD` está
 nessa branch, o nome dela leva ao `HEAD` (uma tag de mesmo nome em outro commit tem
-precedência no git) e `origin/<branch>` não existe ou também está no `HEAD`. Não está garantido se o
-skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo commit. Outro
-alvo continua sem contar. Limite: o hook olha a cópia local de `origin/<branch>`, sem rede;
-se a branch publicada andou sem `git fetch`, o marcador pode valer para um commit que o skill
-não leu. No fluxo do `implementer`, só ele publica a branch, e as revisões vêm antes do push.
+precedência no git) e `origin/<branch>` não existe ou também está no `HEAD`. Não está
+garantido se o skill lê a branch local ou a publicada; com essa condição, as duas são o mesmo
+commit. Outro alvo continua sem contar. Limite: o hook olha a cópia local de
+`origin/<branch>`, sem rede; se a branch publicada andou sem `git fetch`, o marcador pode
+valer para um commit que o skill não leu. No fluxo do `implementer`, só ele publica a branch,
+e as revisões vêm antes do push.
 
 ## Alternativas consideradas
 
