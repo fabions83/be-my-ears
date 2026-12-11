@@ -99,3 +99,14 @@ def test_demucs_writes_a_deterministic_stem(tmp_path: Path) -> None:
     assert rate == RATE
     assert first.shape == (3 * RATE, 2)
     assert np.array_equal(first, second)
+
+
+@needs("resampy")
+def test_resampy_loads_its_filters_without_pkg_resources() -> None:
+    import resampy
+
+    # O filtro padrão vem de um arquivo do pacote: é aí que o resampy < 0.4.3 usava o
+    # `pkg_resources` (ADR-0017).
+    signal = np.sin(2 * np.pi * 440.0 * np.arange(RATE) / RATE)
+    resampled = np.asarray(resampy.resample(signal, RATE, 22050))
+    assert resampled.shape == (22050,)
