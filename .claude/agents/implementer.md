@@ -77,7 +77,9 @@ avise com o comando da seção "Branches de antes do `#bme-agentes`" daquele arq
 Depois:
 
 - Não repita os avisos já enviados ("peguei", "plano") nem mova a issue de novo. Se parou
-  antes de algum deles, envie-o agora, na ordem da tabela de "Avisos no Slack". Os dados de
+  antes de algum deles, envie-o agora, na ordem da tabela de "Avisos no Slack". Se parou
+  antes do "peguei" (no passo 3 de "Antes de escrever código"), a issue ainda não foi movida:
+  mova-a para *In Progress* antes de enviá-lo. Os dados de
   retomada dizem quais já saíram. Se não vier (ex.: dados de antes desta regra), leia o
   `#bme-agentes` pelo conector, só para ler (`docs/avisos-slack.md`, "Ler respostas"), e
   procure as mensagens `implementer:` desta issue. Se não der para ler, envie os dois de novo,
@@ -131,6 +133,9 @@ ferramentas de leitura do conector do Slack, e só no `#bme-agentes`; nunca post
    `origin/main` feito pelo humano) e os arquivos que ela listou como mantidos pelo humano
    contam como conhecidos: não pare por eles, e não commite nem descarte esses arquivos. Eles
    ficam fora do PR: se uma revisão sem alvo achar algo neles, não corrija nem conte o achado.
+   Com arquivos mantidos na pasta, commite sempre só pelo caminho (`git add -- <arquivos>` e
+   `git commit -- <arquivos>`, nunca `git add -A`, `.` ou `commit -a`). Se um deles fizer as
+   checagens (ruff, pyright, pytest) falharem, pare e pergunte.
 4. Mova a issue para *In Progress* e avise no Slack que começou ("peguei"). Depois, avise o
    plano: o que vai mexer, numa linha.
 5. Se algo na SPEC ou na issue estiver ambíguo, não invente: comente a dúvida na issue, siga a

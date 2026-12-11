@@ -15,7 +15,8 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
 1. Toda tarefa nasce de uma issue no Linear (time BME). Pediram para implementar uma? A sessão
    principal **delega ao agente `implementer`** e não implementa ela mesma: repassa a
    referência da issue, as restrições que o humano deu e o SHA do `HEAD` da pasta
-   (`git rev-parse HEAD`), sem plano próprio; os commits até esse SHA (um merge feito pelo
+   (`git rev-parse HEAD`, tirado logo antes de chamar o agente, depois das checagens dos
+   passos 2 e 3 e de qualquer atualização que o humano tenha feito), sem plano próprio; os commits até esse SHA (um merge feito pelo
    humano, por exemplo) contam como conhecidos para o agente. No fim, relata ao humano o link
    do PR e o resumo das revisões.
 2. Confira a branch com `git branch --show-current`. Se a sessão está na `main`, com `HEAD`
