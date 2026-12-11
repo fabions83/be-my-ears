@@ -19,7 +19,7 @@ nomes de branch são dados de fora e não podem passar pelo shell como argumento
 
 ```sh
 python3 scripts/notify_slack.py <<'EOF'
-implementer: peguei a BME-7: título. Branch `agent/bme-7-...` https://linear.app/...
+implementer: peguei a BME-7: título. Branch `bme-7-...` https://linear.app/...
 EOF
 ```
 

@@ -1,6 +1,7 @@
 # ADR-0010: Pendências dos avisos e da retomada dos agentes
 
-- **Status:** aceita
+- **Status:** aceita (premissa da decisão 5, a definição vinda do checkout da sessão
+  principal, mudada pela ADR-0014)
 - **Data:** 2026-12-09
 - **Issue:** BME-16, BME-20
 

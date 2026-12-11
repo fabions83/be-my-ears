@@ -21,7 +21,9 @@ principal, na `main`, fica só para conversa e planejamento (ADR-0014).
    delegue de lá.
 3. Antes de delegar, confira as instruções (veja "Instruções em dia", abaixo).
 4. Chame o `implementer` **sem** `isolation`: ele trabalha na pasta da sessão, na branch do
-   workspace, e as mudanças aparecem no painel de git do Orca.
+   workspace, e as mudanças aparecem no painel de git do Orca. Um `implementer` por
+   workspace: enquanto ele trabalha, a sessão não delega outra issue ali nem mexe na pasta
+   (arquivos, branch, `HEAD`).
 
 O `implementer` trabalha de ponta a ponta sem consultar o humano a cada passo e fala com ele
 só pelo `#bme-agentes`. Se precisar de uma resposta, avisa no Slack e encerra devolvendo a
@@ -41,9 +43,10 @@ git merge-base --is-ancestor origin/main HEAD
 ```
 
 Saída 0: segue. Qualquer outra: não mexe no workspace e avisa o humano antes de delegar (ele
-decide se atualiza a branch ou abre outro workspace). Se a atualização mudar `CLAUDE.md` ou
-`.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou a versão
-antiga; se mudar `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
+decide se atualiza a branch ou abre outro workspace). Depois que ele atualizar, rode a
+checagem de novo e veja o que mudou (`git diff --name-only <HEAD anterior> HEAD`): se mudou
+`CLAUDE.md` ou `.claude/`, avise que a sessão pode precisar ser reiniciada, porque já carregou
+a versão antiga; se mudou `docs/fluxo-agentes.md` ou `docs/avisos-slack.md`, leia-os de novo.
 
 A checagem vale antes de delegar, não na retomada: atualizar a branch de um agente parado
 mudaria o `HEAD` que ele espera encontrar nos dados de retomada.
